@@ -177,6 +177,8 @@
           sources = [
             "stura.tu-ilmenau.de"
             "www.stura.tu-ilmenau.de"
+            "studierendenrat.de"
+            "www.studierendenrat.de"
           ];
           target = "www.stura-ilmenau.de";
         }

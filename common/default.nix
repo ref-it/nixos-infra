@@ -91,9 +91,11 @@
       options = "--delete-older-than 14d";
     };
     nix.extraOptions = ''
-      min-free = ${toString (100 * 1024 * 1024)}
-      max-free = ${toString (1024 * 1024 * 1024)}
+      min-free = ${toString (2 * 1024 * 1024 * 1024)}
+      max-free = ${toString (5 * 1024 * 1024 * 1024)}
     '';
+
+    services.journald.settings.Journal.SystemMaxUse = "1G";
 
     # Pin current nixpkgs channel and flake registry to the nixpkgs version
     # the host got build with

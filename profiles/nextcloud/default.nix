@@ -45,11 +45,6 @@ in
     networking.firewall.allowedTCPPorts = [ 80 443 ];
 
     sops.secrets = {
-      "nc-init-pw" = {
-        owner = "nextcloud";
-        group = "nextcloud";
-        mode = "0400";
-      };
       "borg-passphrase" = {
         owner = "root";
         group = "root";
@@ -96,8 +91,6 @@ in
         serverid = 1;
       };
       config = {
-        adminuser = "admin";
-        adminpassFile = config.sops.secrets."nc-init-pw".path;
         dbtype = "pgsql";
       };
       caching = {

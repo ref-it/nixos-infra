@@ -12,7 +12,6 @@ keys:
   - &srv_miraculix age1hasnmsyqpyy790m48crw7q9lnvuswldy7znfyp9zsey4e8gm0gdqp8l6a2
   - &srv_obelix age15w5svtdpkvhskpce8xmthuwva3qcztw8nt48fkpq974r6dywfgcqm9s53h
   - &srv_troubadix age1k0njnn7z8l3j600hhaux5fu0hy2gulp9kj4crauvsxzswt0pcddsu8pcl4
-  - &srv_verliernix age1z0uzlmz2gpcqaw42jmr3xremvdpgasz4mwy273pwv77hrfxzr36s8cp2fq
 
 creation_rules:
   - path_regex: hosts/server/automatix/secrets.yaml$
@@ -91,15 +90,6 @@ creation_rules:
     key_groups:
       - age:
         - *srv_troubadix
-        - *admin_schlagma
-        - *admin_marco
-        - *admin_malte
-        pgp:
-        - *admin_netali
-  - path_regex: hosts/server/verliernix/secrets.yaml$
-    key_groups:
-      - age:
-        - *srv_verliernix
         - *admin_schlagma
         - *admin_marco
         - *admin_malte

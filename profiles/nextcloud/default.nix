@@ -2,6 +2,7 @@
 
 let
   cfg = config.profiles.nextcloud;
+  borgCacheDir = "/var/lib/nextcloud/.borg-cache";
 in
 {
   options.profiles.nextcloud = {
@@ -45,11 +46,6 @@ in
     networking.firewall.allowedTCPPorts = [ 80 443 ];
 
     sops.secrets = {
-      "nc-init-pw" = {
-        owner = "nextcloud";
-        group = "nextcloud";
-        mode = "0400";
-      };
       "borg-passphrase" = {
         owner = "root";
         group = "root";
@@ -96,8 +92,6 @@ in
         serverid = 1;
       };
       config = {
-        adminuser = "admin";
-        adminpassFile = config.sops.secrets."nc-init-pw".path;
         dbtype = "pgsql";
       };
       caching = {
@@ -125,11 +119,17 @@ in
       databases = [ "nextcloud" ];
     };
 
+    # Must exist before the job starts (readWritePaths).
+    systemd.tmpfiles.rules = [ "d ${borgCacheDir} 0700 root root -" ];
+
     services.borgbackup.jobs.nextcloud = {
       user = "root";
       group = "root";
       repo = "ssh://backup:23/./cloud";
       paths = [ "/var/lib/nextcloud" "/var/backup/postgresql/nextcloud.sql.gz" ];
+      environment.BORG_CACHE_DIR = borgCacheDir;
+      readWritePaths = [ borgCacheDir ];
+      exclude = [ borgCacheDir ];
       doInit = false;
       startAt = [ "*-*-* 04:00:00" ];
       encryption.mode = "repokey";

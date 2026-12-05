@@ -9,7 +9,7 @@ inputs:
       overlays = [
         (final: prev: let
           unstable = import inputs.nixpkgs-unstable { inherit (prev.stdenv.hostPlatform) system; };
-        in { inherit (unstable) lauti pretix zammad; })
+        in { inherit (unstable) lauti pretix; })
       ];
     };
 
@@ -30,7 +30,6 @@ inputs:
   obelix = ./hosts/server/obelix;
   rohrpostix = ./hosts/server/rohrpostix;
   troubadix = ./hosts/server/troubadix;
-  verliernix = ./hosts/server/verliernix;
 
   # Hosts (Desktop)
   # luchs = ./hosts/desktop/luchs;

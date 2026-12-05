@@ -66,6 +66,33 @@ let
   writerPasswordAcls = passwordAcls communitiesDn globalServicesDn cfg.globalServices
     ++ lib.concatMap (realm: passwordAcls (realmDn realm) (servicesDn realm) cfg.realms.${realm}.services) (lib.attrNames cfg.realms);
 
+  # TOTP secrets and the otp overlay's bookkeeping: write services may set and
+  # clear them (=w, StuMV enrols and resets 2FA), nobody can read them back.
+  # The overlay itself bypasses ACLs when checking a bind.
+  otpAttrs = "oathSecret,oathTOTPLastTimeStep,oathTOTPTimeStepDrift";
+  otpAcls = scopeDn: servicesBase: services:
+    let writers = dnsWith "write" servicesBase services; in
+    lib.optional (writers != [])
+      ''to dn.subtree="${scopeDn}" attrs=${otpAttrs}${by "=w" writers}
+      by * break'';
+  writerOtpAcls = otpAcls communitiesDn globalServicesDn cfg.globalServices
+    ++ lib.concatMap (realm: otpAcls (realmDn realm) (servicesDn realm) cfg.realms.${realm}.services) (lib.attrNames cfg.realms);
+
+  # Parameters every enrolled person's token references (oathTOTPParams). StuMV
+  # expects them at cn=totp,ou=Policies,<base> and generates matching codes
+  # (app/Support/Totp.php): HMAC-SHA256, 6 digits, 30 s, one step of clock
+  # drift either way. Changing them invalidates all enrolled authenticators
+  # unless StuMV changes in step.
+  totpParamsDn = "cn=totp,ou=policies,${suffix}";
+  totpParams = ''
+    oathOTPLength: 6
+    oathHMACAlgorithm: 1.2.840.113549.2.9
+    oathTOTPTimeStepPeriod: 30
+    oathTOTPTimeStepWindow: 1'';
+  totpParamsReplace = lib.concatMapStringsSep "\n-\n" (line:
+    "replace: ${lib.head (lib.splitString ":" line)}\n${line}"
+  ) (lib.splitString "\n" totpParams);
+
   # Global services: their access to all realms, before the per-realm rules.
   globalAcls = lib.optional (globalServices "write" ++ globalServices "read" != [])
     ''to dn.subtree="${communitiesDn}"${by "write" (globalServices "write")}${by "read" (globalServices "read")}
@@ -98,6 +125,23 @@ let
     cn: services
     pwdAttribute: userPassword
     pwdLockout: FALSE
+    EOF
+    fi
+
+    if ! exists "${totpParamsDn}"; then
+      echo "creating ${totpParamsDn}"
+      ldapadd "''${LDAP[@]}" <<EOF
+    dn: ${totpParamsDn}
+    objectClass: device
+    objectClass: oathTOTPParams
+    cn: totp
+    ${totpParams}
+    EOF
+    else
+      ldapmodify "''${LDAP[@]}" >/dev/null <<EOF
+    dn: ${totpParamsDn}
+    changetype: modify
+    ${totpParamsReplace}
     EOF
     fi
 
@@ -367,6 +411,10 @@ in
                 ''to attrs=pwdFailureTime,pwdAccountLockedTime,pwdChangedTime,pwdReset,pwdHistory,pwdLastSuccess
                   by self read
                   by * none''
+              ] ++ writerOtpAcls ++ [
+
+                ''to attrs=${otpAttrs}
+                  by * none''
               ] ++ globalAcls ++ realmAcls ++ [
                 # Only the root entry itself, so services can search from the
                 # suffix (e.g. StuMV looks up entries by entryUUID from there).
@@ -405,6 +453,13 @@ in
                 olcPPolicyDefault = "cn=default,ou=policies,dc=stura-ilmenau,dc=de";
                 olcPPolicyHashCleartext = "TRUE";
                 olcPPolicyForwardUpdates = "FALSE";
+              };
+              # Two-factor authentication (StuMV): binds of entries with
+              # objectClass oathTOTPUser need the current TOTP code appended
+              # to the password. Built into slapd, no module to load.
+              "olcOverlay={3}otp".attrs = {
+                objectClass = [ "olcOverlayConfig" ];
+                olcOverlay = "{3}otp";
               };
             };
           };

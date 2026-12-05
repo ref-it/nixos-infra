@@ -1,26 +1,31 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.vaultwarden;
 in
 {
   options.profiles.vaultwarden = {
-    enable = mkEnableOption (mdDoc "Enable the Vaultwarden profile");
+    enable = lib.mkEnableOption "Enable the Vaultwarden profile";
 
-    fqdn = mkOption {
-      type = types.str;
-      description = mdDoc ''
+    fqdn = lib.mkOption {
+      type = lib.types.str;
+      description = ''
         The FQDN for the nginx vHost of Vaultwarden.
       '';
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     networking.firewall.allowedTCPPorts = [ 80 443 ];
 
     sops.secrets = {
+      # Env file for the service, kept as one multi-line value in secrets.yaml.
+      "vaultwarden-env" = {
+        owner = "root";
+        group = "root";
+        mode = "0400";
+        restartUnits = [ "vaultwarden.service" ];
+      };
       "borg-passphrase" = {
         owner = "root";
         group = "root";
@@ -70,7 +75,7 @@ in
         SSO_ENABLED = true;
         SSO_AUTHORITY = "https://auth.stura-ilmenau.de/realms/stura";
       };
-      environmentFile = "/var/lib/vaultwarden.env";
+      environmentFile = config.sops.secrets."vaultwarden-env".path;
     };
 
     services.nginx = {
@@ -84,8 +89,6 @@ in
         locations."/" = {
           proxyPass = "http://localhost:8222";
           extraConfig = ''
-            proxy_set_header Host $host; 
-            proxy_set_header X-Real-IP $remote_addr; 
             allow 10.170.20.105;
             deny all;
           '';

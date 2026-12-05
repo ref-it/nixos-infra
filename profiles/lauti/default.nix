@@ -1,23 +1,21 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.lauti;
 in
 {
   options.profiles.lauti = {
-    enable = mkEnableOption (mdDoc "Enable the Lauti profile");
+    enable = lib.mkEnableOption "Enable the Lauti profile";
 
-    fqdn = mkOption {
-      type = types.str;
-      description = mdDoc ''
+    fqdn = lib.mkOption {
+      type = lib.types.str;
+      description = ''
         The FQDN of Lauti.
       '';
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     networking.firewall.extraInputRules = ''
       ip saddr 10.170.20.0/24 tcp dport { 80, 443 } accept
     '';
@@ -64,7 +62,7 @@ in
         LAUTI_MAIL_SMTP_HOST = "imap.fem.tu-ilmenau.de:587";
         LAUTI_MAIL_SMTP_SECURE = "StartTLS";
         LAUTI_OSM_TILE_SERVER = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-        LAUTI_OSM_TILE_CACHE_DIR = "/var/lib/eintopf/osm";
+        LAUTI_OSM_TILE_CACHE_DIR = "${config.services.lauti.dataDir}/osm";
       };
       secrets = [
         config.sops.secrets."lauti-env".path

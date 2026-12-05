@@ -1,23 +1,21 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.etherpad;
 in
 {
   options.profiles.etherpad = {
-    enable = mkEnableOption (mdDoc "Enable the Etherpad profile");
+    enable = lib.mkEnableOption "Enable the Etherpad profile";
 
-    fqdn = mkOption {
-      type = types.str;
-      description = mdDoc ''
+    fqdn = lib.mkOption {
+      type = lib.types.str;
+      description = ''
         The FQDN for the nginx vHost of Etherpad.
       '';
     };
 
-    aliasDomains = mkOption {
-      type = types.listOf types.str;
+    aliasDomains = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
       default = [];
       description = ''
         List of alternative Domains for the nginx vHost of Etherpad.
@@ -25,7 +23,7 @@ in
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     networking.firewall.allowedTCPPorts = [ 80 443 ];
 
     sops.secrets = {

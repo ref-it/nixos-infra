@@ -1,76 +1,74 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.reverse-proxy;
 in
 {
   options.profiles.reverse-proxy = {
-    enable = mkEnableOption "reverse-proxy";
+    enable = lib.mkEnableOption "reverse-proxy";
 
-    allowedIPs = mkOption {
-      type = types.listOf types.str;
+    allowedIPs = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
       default = [];
       description = ''
         List of IP addresses that can access restricted locations.
       '';
     };
 
-    httpProxy = mkOption {
+    httpProxy = lib.mkOption {
       description = "HTTP proxy configs";
-      type = types.listOf (types.submodule {
+      type = lib.types.listOf (lib.types.submodule {
         options = {
-          sources = mkOption {
-            type = types.listOf types.str;
+          sources = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
             description = ''
               Domains for this reverse proxy.
               The first domain in the list will be used as the server name.
             '';
           };
-          target = mkOption {
-            type = types.str;
+          target = lib.mkOption {
+            type = lib.types.str;
             description = "Target of the reverse proxy.";
           };
-          extraConfig = mkOption {
-            type = types.lines;
+          extraConfig = lib.mkOption {
+            type = lib.types.lines;
             default = "";
             description = ''
               Extra config for the nginx location of the proxy.
             '';
           };
-          unrestrictedLocations = mkOption {
-            type = types.nullOr (types.listOf types.str);
+          unrestrictedLocations = lib.mkOption {
+            type = lib.types.nullOr (lib.types.listOf lib.types.str);
             default = null;
             description = ''
               Explicit forwarded unrestricted locations.
               If set, only the given locations will be proxied.
             '';
           };
-          restrictedLocations = mkOption {
-            type = types.listOf types.str;
+          restrictedLocations = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
             default = [];
             description = ''
               Locations with IP limitations to StuRa IPs.
             '';
           };
           websocket = {
-            enable = mkOption {
-              type = types.bool;
+            enable = lib.mkOption {
+              type = lib.types.bool;
               default = false;
               description = ''
                 Enable websocket proxying.
               '';
             };
-            target = mkOption {
-              type = types.nullOr types.str;
+            target = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
               default = null;
               description = ''
                 Proxy target for the websocket.
               '';
             };
-            locations = mkOption {
-              type = types.listOf types.str;
+            locations = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
               description = ''
                 Locations to forward to the websocket.
               '';
@@ -80,40 +78,40 @@ in
       });
     };
 
-    streamProxy = mkOption {
+    streamProxy = lib.mkOption {
       description = "Stream proxy configs";
-      type = types.listOf (types.submodule {
+      type = lib.types.listOf (lib.types.submodule {
         options = {
-          proto = mkOption {
-            type = types.enum [ "tcp" "udp" ];
+          proto = lib.mkOption {
+            type = lib.types.enum [ "tcp" "udp" ];
             description = ''
               Protocol to proxy.
             '';
           };
-          port = mkOption {
-            type = types.port;
+          port = lib.mkOption {
+            type = lib.types.port;
             description = "Port to listen on for the proxy.";
           };
-          target = mkOption {
-            type = types.str;
+          target = lib.mkOption {
+            type = lib.types.str;
             description = "Target of the stream proxy.";
           };
         };
       });
     };
-    redirectPermanent = mkOption {
+    redirectPermanent = lib.mkOption {
       description = "Redirect Permanent configs";
-      type = types.listOf (types.submodule {
+      type = lib.types.listOf (lib.types.submodule {
         options = {
-          sources = mkOption {
-            type = types.listOf types.str;
+          sources = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
             description = ''
               Domains for this redirect.
               The first domain in the list will be used as the server name.
             '';
           };
-          target = mkOption {
-            type = types.str;
+          target = lib.mkOption {
+            type = lib.types.str;
             description = "Target of the redirect.";
           };
         };
@@ -121,7 +119,7 @@ in
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     networking.firewall.allowedTCPPorts = [ 80 443 ] ++
       (builtins.map (x: x.port) (builtins.filter (x: x.proto == "tcp") cfg.streamProxy));
     networking.firewall.allowedUDPPorts = builtins.map (x: x.port) (builtins.filter (x: x.proto == "udp") cfg.streamProxy);
@@ -129,7 +127,7 @@ in
     services.nginx = {
       enable = true; 
       recommendedProxySettings = true;
-      streamConfig = concatStringsSep "\n" (builtins.map (x: let 
+      streamConfig = lib.concatStringsSep "\n" (builtins.map (x: let 
         listen = if x.proto == "tcp" then "${toString x.port}" else "${toString x.port} udp";
       in ''
         server {
@@ -138,10 +136,10 @@ in
           proxy_pass ${x.target}; 
         }
       '') cfg.streamProxy);
-      virtualHosts = listToAttrs (builtins.map (x: let
+      virtualHosts = lib.listToAttrs (builtins.map (x: let
         serverName = builtins.head x.sources;
-        aliases = drop 1 x.sources;
-        unrestrictedLocations = if (x.unrestrictedLocations != null) then (listToAttrs (builtins.map (y: {
+        aliases = lib.drop 1 x.sources;
+        unrestrictedLocations = if (x.unrestrictedLocations != null) then (lib.listToAttrs (builtins.map (y: {
           name = y;
           value = {
             proxyPass = x.target;
@@ -150,18 +148,18 @@ in
             '' + x.extraConfig;
           };
         }) x.unrestrictedLocations)) else null;
-        restrictedLocations = listToAttrs (builtins.map (y: {
+        restrictedLocations = lib.listToAttrs (builtins.map (y: {
           name = y;
           value = {
             proxyPass = x.target;
             extraConfig = ''
               proxy_ssl_verify off;
-              ${concatStringsSep "\n" (builtins.map (z: "allow " + z + ";") cfg.allowedIPs)}
+              ${lib.concatStringsSep "\n" (builtins.map (z: "allow " + z + ";") cfg.allowedIPs)}
               deny all;
             '' + x.extraConfig;
           };
         }) x.restrictedLocations);
-        websocketLocations = listToAttrs (builtins.map (y: {
+        websocketLocations = lib.listToAttrs (builtins.map (y: {
           name = y;
           value = {
             proxyPass = if x.websocket.target != null then x.websocket.target else x.target;
@@ -196,7 +194,7 @@ in
       }) cfg.httpProxy
       ++ builtins.map (x: let
         serverName = builtins.head x.sources;
-        aliases = drop 1 x.sources;
+        aliases = lib.drop 1 x.sources;
         target = x.target;
       in {
         name = serverName;

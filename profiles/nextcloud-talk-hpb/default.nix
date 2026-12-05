@@ -1,7 +1,5 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.nextcloud-talk-hpb;
 
@@ -47,34 +45,34 @@ let
 in
 {
   options.profiles.nextcloud-talk-hpb = {
-    enable = mkEnableOption (mdDoc "Enable the Nextcloud Talk HPB profile");
+    enable = lib.mkEnableOption "Enable the Nextcloud Talk HPB profile";
 
-    fqdn = mkOption {
-      type = types.str;
-      description = mdDoc ''
+    fqdn = lib.mkOption {
+      type = lib.types.str;
+      description = ''
         The FQDN under which the signaling server is reachable
         (nginx location /standalone-signaling/).
       '';
     };
 
-    nextcloudUrl = mkOption {
-      type = types.str;
+    nextcloudUrl = lib.mkOption {
+      type = lib.types.str;
       example = "https://cloud.example.org";
-      description = mdDoc "URL of the Nextcloud instance allowed to use this backend.";
+      description = "URL of the Nextcloud instance allowed to use this backend.";
     };
 
     janusRtpPortRange = {
-      from = mkOption { type = types.port; default = 10000; };
-      to = mkOption { type = types.port; default = 20000; };
+      from = lib.mkOption { type = lib.types.port; default = 10000; };
+      to = lib.mkOption { type = lib.types.port; default = 20000; };
     };
 
-    turnFqdn = mkOption {
-      type = types.str;
-      description = mdDoc "The FQDN of the coturn TURN server.";
+    turnFqdn = lib.mkOption {
+      type = lib.types.str;
+      description = "The FQDN of the coturn TURN server.";
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     sops.secrets = {
       # Alle Dateien enthalten nur den jeweiligen Wert (kein KV-Format)
       "signaling-hashkey" = { owner = "nextcloud-spreed-signaling"; mode = "0400"; };
@@ -165,7 +163,7 @@ in
     # Zertifikat über den nginx-vHost beziehen (HTTP-01); coturn liest es
     # über die nginx-Gruppe und wird bei Erneuerung neu geladen.
     # (+ nginx: Signaling-Endpunkt unter dem Nextcloud-vHost)
-    services.nginx.virtualHosts = mkMerge [
+    services.nginx.virtualHosts = lib.mkMerge [
       { "${cfg.turnFqdn}".enableACME = true; }
       {
         "${cfg.fqdn}".locations."/standalone-signaling/" = {

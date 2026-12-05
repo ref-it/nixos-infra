@@ -1,7 +1,5 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.collabora;
 
@@ -12,8 +10,8 @@ let
   ociImages = import ../../oci-images { inherit lib pkgs; };
 
   # WOPI hosts allowed to open documents, one alias group per host.
-  hostUrl = h: if hasInfix ":" h then "https://[${h}]:443" else "https://${h}:443";
-  aliasGroups = listToAttrs (imap1 (i: h: nameValuePair "aliasgroup${toString i}" (hostUrl h)) cfg.trustedHosts);
+  hostUrl = h: if lib.hasInfix ":" h then "https://[${h}]:443" else "https://${h}:443";
+  aliasGroups = lib.listToAttrs (lib.imap1 (i: h: lib.nameValuePair "aliasgroup${toString i}" (hostUrl h)) cfg.trustedHosts);
 
   proxy = extra: {
     proxyPass = upstream;
@@ -29,25 +27,25 @@ let
 in
 {
   options.profiles.collabora = {
-    enable = mkEnableOption (mdDoc "Enable the Collabora profile");
+    enable = lib.mkEnableOption "Enable the Collabora profile";
 
-    fqdn = mkOption {
-      type = types.str;
-      description = mdDoc ''
+    fqdn = lib.mkOption {
+      type = lib.types.str;
+      description = ''
         The FQDN for the nginx vHost of Collabora.
       '';
     };
 
-    trustedHosts = mkOption {
-      type = types.listOf types.str;
+    trustedHosts = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
       default = [];
-      description = mdDoc ''
+      description = ''
         List of hosts allowed to access Collabora Online.
       '';
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     networking.firewall.allowedTCPPorts = [ 80 443 ];
 
     virtualisation.oci-containers.containers.collabora = {
@@ -55,7 +53,7 @@ in
       environment = aliasGroups // {
         server_name = cfg.fqdn;
         DONT_GEN_SSL_CERT = "1";
-        extra_params = concatStringsSep " " [
+        extra_params = lib.concatStringsSep " " [
           "--o:ssl.enable=false"
           "--o:ssl.termination=true"
           # Host network (below): only reachable through nginx on this host.

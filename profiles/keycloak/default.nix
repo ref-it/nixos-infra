@@ -1,23 +1,21 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.keycloak;
 in
 {
   options.profiles.keycloak = {
-    enable = mkEnableOption (mdDoc "Enable the Keycloak profile");
+    enable = lib.mkEnableOption "Enable the Keycloak profile";
 
-    fqdn = mkOption {
-      type = types.str;
-      description = mdDoc ''
+    fqdn = lib.mkOption {
+      type = lib.types.str;
+      description = ''
         The FQDN of the Keycloak.
       '';
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     networking.firewall.extraInputRules = ''
       ip saddr 10.170.20.0/24 tcp dport { 80, 443 } accept
     '';

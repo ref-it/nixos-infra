@@ -1,7 +1,5 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.zammad;
 
@@ -13,27 +11,27 @@ let
 in
 {
   options.profiles.zammad = {
-    enable = mkEnableOption (mdDoc "Enable the Zammad profile");
+    enable = lib.mkEnableOption "Enable the Zammad profile";
 
-    bindHost = mkOption {
-      type = types.str;
-      description = mdDoc ''
+    bindHost = lib.mkOption {
+      type = lib.types.str;
+      description = ''
         The FQDN for the nginx vHost of the Zammad.
       '';
     };
 
     elasticsearch = {
-      enable = mkEnableOption (mdDoc "an Elasticsearch container as Zammad's search index");
+      enable = lib.mkEnableOption "an Elasticsearch container as Zammad's search index";
 
-      heapSize = mkOption {
-        type = types.str;
+      heapSize = lib.mkOption {
+        type = lib.types.str;
         default = "1g";
-        description = mdDoc "JVM heap size of Elasticsearch (-Xms/-Xmx).";
+        description = "JVM heap size of Elasticsearch (-Xms/-Xmx).";
       };
     };
   };
 
-  config = mkIf cfg.enable (mkMerge [ {
+  config = lib.mkIf cfg.enable (lib.mkMerge [ {
     networking.firewall.extraInputRules = ''
       ip saddr 10.170.20.0/24 tcp dport 3000 accept comment "zammad"
       ip saddr 10.170.20.0/24 tcp dport 6042 accept comment "zammad"
@@ -145,7 +143,7 @@ in
     };
   }
 
-  (mkIf cfg.elasticsearch.enable {
+  (lib.mkIf cfg.elasticsearch.enable {
     # Required by Elasticsearch, can't be set from inside the container.
     boot.kernel.sysctl."vm.max_map_count" = 262144;
 

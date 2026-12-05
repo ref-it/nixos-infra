@@ -1,21 +1,19 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.matrix;
 in
 {
   options.profiles.matrix = {
-    enable = mkEnableOption "matrix server";
+    enable = lib.mkEnableOption "matrix server";
 
-    fqdn = mkOption {
-      type = types.str;
+    fqdn = lib.mkOption {
+      type = lib.types.str;
       description = "FQDN of the Matrix-Server";
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     sops.secrets = {
       "synapse-secret-config" = {
         owner = "matrix-synapse";

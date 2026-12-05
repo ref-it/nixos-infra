@@ -1,7 +1,5 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.openldap;
 
@@ -27,16 +25,16 @@ let
   # Where service accounts live: each realm's ou=Services, plus the global one
   # for services working on all realms. `dir` is the credentials subdirectory.
   scopes =
-    mapAttrsToList (realm: realmCfg: { dir = realm; dn = servicesDn realm; services = realmCfg.services; }) cfg.realms
+    lib.mapAttrsToList (realm: realmCfg: { dir = realm; dn = servicesDn realm; services = realmCfg.services; }) cfg.realms
     ++ [ { dir = "global"; dn = globalServicesDn; services = cfg.globalServices; } ];
 
   dnsWhere = pred: scopeDn: services:
-    map (name: "cn=${name},${scopeDn}") (attrNames (filterAttrs (_: pred) services));
+    map (name: "cn=${name},${scopeDn}") (lib.attrNames (lib.filterAttrs (_: pred) services));
   dnsWith = access: dnsWhere (svc: svc.access == access);
   realmServices = access: realm: dnsWith access (servicesDn realm) cfg.realms.${realm}.services;
   globalServices = access: dnsWith access globalServicesDn cfg.globalServices;
 
-  by = level: concatMapStrings (dn: "\n      by dn.exact=\"${dn}\" ${level}");
+  by = level: lib.concatMapStrings (dn: "\n      by dn.exact=\"${dn}\" ${level}");
 
   # Service entries (global and of every realm): bind only, invisible and
   # unmodifiable for everyone (themselves included, passwords are managed by
@@ -57,19 +55,19 @@ let
       writeOnly = dnsWhere (svc: svc.access == "write" && !hashes svc) servicesBase services;
       readHashes = dnsWhere (svc: svc.access == "read" && hashes svc) servicesBase services;
     in
-      optional (writers ++ readHashes != [])
+      lib.optional (writers ++ readHashes != [])
         ''to dn.subtree="${scopeDn}" attrs=userPassword${by "write" writeHashes}${by "=w" writeOnly}${by "read" readHashes}
       by * break''
-      ++ optional (writers != [])
+      ++ lib.optional (writers != [])
         # All password policy state, incl. pwdLastSuccess (StuMV detects inactive
         # accounts by it). Operational ones like pwdLastSuccess stay read-only.
         ''to dn.subtree="${scopeDn}" attrs=pwdFailureTime,pwdAccountLockedTime,pwdChangedTime,pwdReset,pwdHistory,pwdLastSuccess${by "write" writers}
       by * break'';
   writerPasswordAcls = passwordAcls communitiesDn globalServicesDn cfg.globalServices
-    ++ concatMap (realm: passwordAcls (realmDn realm) (servicesDn realm) cfg.realms.${realm}.services) (attrNames cfg.realms);
+    ++ lib.concatMap (realm: passwordAcls (realmDn realm) (servicesDn realm) cfg.realms.${realm}.services) (lib.attrNames cfg.realms);
 
   # Global services: their access to all realms, before the per-realm rules.
-  globalAcls = optional (globalServices "write" ++ globalServices "read" != [])
+  globalAcls = lib.optional (globalServices "write" ++ globalServices "read" != [])
     ''to dn.subtree="${communitiesDn}"${by "write" (globalServices "write")}${by "read" (globalServices "read")}
       by * break'';
 
@@ -78,14 +76,14 @@ let
     ''to dn.subtree="${realmDn realm}"${by "write" (realmServices "write" realm)}${by "read" (realmServices "read" realm)}
       by dn.regex="${anyServiceRegex}" none
       by users read''
-  ) (attrNames cfg.realms);
+  ) (lib.attrNames cfg.realms);
 
   # olcAccess needs "{n}" prefixes to keep the order.
-  numbered = imap0 (i: acl: "{${toString i}}${acl}");
+  numbered = lib.imap0 (i: acl: "{${toString i}}${acl}");
 
   syncServiceAccounts = pkgs.writeShellScript "openldap-service-accounts" ''
     set -euo pipefail
-    export PATH=${makeBinPath [ pkgs.openldap pkgs.openssl pkgs.coreutils pkgs.gnugrep pkgs.gnused ]}
+    export PATH=${lib.makeBinPath [ pkgs.openldap pkgs.openssl pkgs.coreutils pkgs.gnugrep pkgs.gnused ]}
     LDAP=(-Q -Y EXTERNAL -H ldapi:///)
 
     exists() { ldapsearch "''${LDAP[@]}" -LLL -s base -b "$1" dn >/dev/null 2>&1; }
@@ -105,9 +103,9 @@ let
 
     install -d -m 0700 ${credentialsDir}
 
-    ${concatMapStrings (scope: let names = attrNames scope.services; in ''
+    ${lib.concatMapStrings (scope: let names = lib.attrNames scope.services; in ''
       install -d -m 0700 ${credentialsDir}/${scope.dir}
-      ${optionalString (names != []) ''
+      ${lib.optionalString (names != []) ''
         if ! exists "${scope.dn}"; then
           echo "creating ${scope.dn}"
           ldapadd "''${LDAP[@]}" <<EOF
@@ -118,7 +116,7 @@ let
         fi
       ''}
 
-      ${concatMapStrings (name: let dn = "cn=${name},${scope.dn}"; pwFile = "${credentialsDir}/${scope.dir}/${name}"; in ''
+      ${lib.concatMapStrings (name: let dn = "cn=${name},${scope.dn}"; pwFile = "${credentialsDir}/${scope.dir}/${name}"; in ''
         if [ ! -s ${pwFile} ]; then
           # No trailing newline: `ldapwhoami -y` would treat it as part of the password.
           (umask 077; openssl rand -hex 24 | tr -d '\n' > ${pwFile})
@@ -148,7 +146,7 @@ let
       if exists "${scope.dn}"; then
         ldapsearch "''${LDAP[@]}" -LLL -o ldif-wrap=no -s one -b "${scope.dn}" "(objectClass=applicationProcess)" cn \
           | sed -n 's/^cn: //p' | while read -r name; do
-            case " ${concatStringsSep " " names} " in
+            case " ${lib.concatStringsSep " " names} " in
               *" $name "*) ;;
               *)
                 echo "removing cn=$name,${scope.dn}"
@@ -163,40 +161,40 @@ let
 in
 {
   options.profiles.openldap = {
-    enable = mkEnableOption (mdDoc "Enable the OpenLDAP profile");
+    enable = lib.mkEnableOption "Enable the OpenLDAP profile";
 
-    fqdn = mkOption {
-      type = types.str;
-      description = mdDoc ''
+    fqdn = lib.mkOption {
+      type = lib.types.str;
+      description = ''
         The FQDN of the OpenLDAP.
       '';
     };
 
-    realms = mkOption {
-      type = types.attrsOf (types.submodule {
-        options.services = mkOption {
-          type = types.attrsOf (types.submodule {
-            options.access = mkOption {
-              type = types.enum [ "read" "write" ];
+    realms = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule {
+        options.services = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.submodule {
+            options.access = lib.mkOption {
+              type = lib.types.enum [ "read" "write" ];
               default = "read";
-              description = mdDoc ''
+              description = ''
                 `read`: read the realm's entries (no password hashes).
                 `write`: additionally create, modify and delete entries,
                 set passwords (without reading hashes) and unlock accounts,
                 e.g. for member management.
               '';
             };
-            options.readPasswordHashes = mkOption {
-              type = types.bool;
+            options.readPasswordHashes = lib.mkOption {
+              type = lib.types.bool;
               default = false;
-              description = mdDoc ''
+              description = ''
                 Allow reading `userPassword` (the hashes). Only for services that
                 need them, e.g. StuMV mirrors them into its own database.
               '';
             };
           });
           default = {};
-          description = mdDoc ''
+          description = ''
             Service accounts of this realm, created as
             `cn=<name>,ou=Services,ou=<realm>,ou=Communities,${suffix}`.
             They can bind and access the realm's entries, nothing else.
@@ -207,29 +205,29 @@ in
         };
       });
       default = {};
-      example = literalExpression ''{ stura.services = { zammad = {}; members.access = "write"; }; }'';
-      description = mdDoc "Realms (`ou=<realm>,ou=Communities`) with service accounts.";
+      example = lib.literalExpression ''{ stura.services = { zammad = {}; members.access = "write"; }; }'';
+      description = "Realms (`ou=<realm>,ou=Communities`) with service accounts.";
     };
 
-    globalServices = mkOption {
-      type = types.attrsOf (types.submodule {
-        options.access = mkOption {
-          type = types.enum [ "read" "write" ];
+    globalServices = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule {
+        options.access = lib.mkOption {
+          type = lib.types.enum [ "read" "write" ];
           default = "read";
-          description = mdDoc "Like a realm service's `access`, but for all realms.";
+          description = "Like a realm service's `access`, but for all realms.";
         };
-        options.readPasswordHashes = mkOption {
-          type = types.bool;
+        options.readPasswordHashes = lib.mkOption {
+          type = lib.types.bool;
           default = false;
-          description = mdDoc ''
+          description = ''
             Allow reading `userPassword` (the hashes). Only for services that
             need them, e.g. StuMV mirrors them into its own database.
           '';
         };
       });
       default = {};
-      example = literalExpression ''{ stumv.access = "write"; }'';
-      description = mdDoc ''
+      example = lib.literalExpression ''{ stumv.access = "write"; }'';
+      description = ''
         Service accounts working on all realms below `ou=Communities` (also
         future ones), created as `cn=<name>,ou=Services,${suffix}`. Passwords
         are stored in `${credentialsDir}/global/<name>`.
@@ -237,11 +235,11 @@ in
     };
   };
 
-  config = mkIf cfg.enable {
-    assertions = concatMap (scope: map (name: {
+  config = lib.mkIf cfg.enable {
+    assertions = lib.concatMap (scope: map (name: {
       assertion = builtins.match "[a-z0-9-]+" name != null;
       message = "profiles.openldap service account ${name} (${scope.dn}): use lowercase letters, digits and dashes only.";
-    }) (attrNames scope.services)) scopes ++ [{
+    }) (lib.attrNames scope.services)) scopes ++ [{
       assertion = !(cfg.realms ? global);
       message = "profiles.openldap.realms.global: the name is reserved for the credentials of global services.";
     }];
@@ -429,12 +427,12 @@ in
       wants = [ "acme-${cfg.fqdn}.service" ];
       after = [ "acme-${cfg.fqdn}.service" ];
       # Takes a few seconds for our database size.
-      serviceConfig.ExecStartPre = mkAfter [
+      serviceConfig.ExecStartPre = lib.mkAfter [
         "${config.services.openldap.package}/bin/slapindex -q -F /etc/openldap/slapd.d -b ${suffix}"
       ];
     };
 
-    systemd.services.openldap-service-accounts = mkIf (cfg.realms != {} || cfg.globalServices != {}) {
+    systemd.services.openldap-service-accounts = lib.mkIf (cfg.realms != {} || cfg.globalServices != {}) {
       description = "OpenLDAP service accounts";
       wantedBy = [ "multi-user.target" ];
       requires = [ "openldap.service" ];

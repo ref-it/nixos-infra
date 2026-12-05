@@ -18,8 +18,6 @@
 # more than a day (catches jobs that never ran). The SMTP password of
 # base.backupMail.from comes from the host's sops secret "backup-mail-password".
 
-with lib;
-
 let
   keyDir = "/var/lib/borg-ssh";
   keyFile = "${keyDir}/id_ed25519";
@@ -34,11 +32,11 @@ let
   jobDumps = job:
     let
       prefix = "${pgBackup.location}/";
-      isDump = p: hasPrefix prefix p && hasSuffix ".sql.gz" p;
-      dbOf = p: removeSuffix ".sql.gz" (removePrefix prefix p);
+      isDump = p: lib.hasPrefix prefix p && lib.hasSuffix ".sql.gz" p;
+      dbOf = p: lib.removeSuffix ".sql.gz" (lib.removePrefix prefix p);
     in
-    optionals (pgBackup.enable && !pgBackup.backupAll && job.paths != null)
-      (filter (db: elem db pgBackup.databases) (map dbOf (filter isDump (toList job.paths))));
+    lib.optionals (pgBackup.enable && !pgBackup.backupAll && job.paths != null)
+      (lib.filter (db: lib.elem db pgBackup.databases) (map dbOf (lib.filter isDump (lib.toList job.paths))));
 
   # Usage: backup-mail <subject>, body on stdin.
   sendMail = pkgs.writeShellScript "backup-mail" ''
@@ -49,13 +47,13 @@ let
       echo "Content-Type: text/plain; charset=UTF-8"
       echo
       cat
-    } | ${pkgs.msmtp}/bin/msmtp -a backup ${escapeShellArg mailCfg.to}
+    } | ${pkgs.msmtp}/bin/msmtp -a backup ${lib.escapeShellArg mailCfg.to}
   '';
 
   # borg treats missing paths only as a warning, and the dump runs on its own
   # timer, so without this a failed dump would silently back up an old one.
   checkDumps = name: dbs: pkgs.writeShellScript "borgbackup-${name}-check-dumps" ''
-    for f in ${concatMapStringsSep " " (db: escapeShellArg "${pgBackup.location}/${db}.sql.gz") dbs}; do
+    for f in ${lib.concatMapStringsSep " " (db: lib.escapeShellArg "${pgBackup.location}/${db}.sql.gz") dbs}; do
       if [ -z "$(${pkgs.findutils}/bin/find "$f" -mmin -360 2>/dev/null)" ]; then
         echo "$f is missing or older than 6 hours, the database dump failed" >&2
         exit 1
@@ -65,24 +63,24 @@ let
 in
 {
   options.base.backupMail = {
-    to = mkOption {
-      type = types.str;
+    to = lib.mkOption {
+      type = lib.types.str;
       default = "it@stura-ilmenau.de";
       description = "Recipient of backup failure mails.";
     };
-    from = mkOption {
-      type = types.str;
+    from = lib.mkOption {
+      type = lib.types.str;
       default = "monitoring@stura.tu-ilmenau.de";
       description = "Sender and SMTP login of backup failure mails.";
     };
-    smtpHost = mkOption {
-      type = types.str;
+    smtpHost = lib.mkOption {
+      type = lib.types.str;
       default = "imap.fem.tu-ilmenau.de";
       description = "SMTP server (port 587, STARTTLS) for backup failure mails.";
     };
   };
 
-  config = mkIf (jobs != {}) {
+  config = lib.mkIf (jobs != {}) {
     # Included by the system ssh_config, so it must be readable by every
     # user running ssh. Contains no credentials.
     sops.secrets."borg-ssh-config".mode = "0444";
@@ -132,7 +130,7 @@ in
         serviceConfig.Type = "oneshot";
         script = ''
           stale=""
-          for job in ${concatStringsSep " " (attrNames jobs)}; do
+          for job in ${lib.concatStringsSep " " (lib.attrNames jobs)}; do
             if [ -z "$(${pkgs.findutils}/bin/find ${statusDir}/"$job" -mmin -1560 2>/dev/null)" ]; then
               stale="$stale $job"
             fi
@@ -143,18 +141,18 @@ in
           fi
         '';
       };
-    } // mapAttrs' (name: job: nameValuePair "borgbackup-job-${name}" {
+    } // lib.mapAttrs' (name: job: lib.nameValuePair "borgbackup-job-${name}" {
       requires = [ "borg-ssh-key.service" ];
       # Waits for a dump that is still running when the job starts.
       after = [ "borg-ssh-key.service" ] ++ map (db: "postgresqlBackup-${db}.service") (jobDumps job);
       onFailure = [ "backup-failure-mail@%n.service" ];
       serviceConfig = {
-        ExecStartPre = optional (jobDumps job != []) (checkDumps name (jobDumps job));
+        ExecStartPre = lib.optional (jobDumps job != []) (checkDumps name (jobDumps job));
         # "+": outside the job's ProtectSystem=strict sandbox.
         ExecStartPost = "+${pkgs.coreutils}/bin/touch ${statusDir}/${name}";
       };
-    }) jobs // optionalAttrs (pgBackup.enable && !pgBackup.backupAll) (listToAttrs (map (db:
-      nameValuePair "postgresqlBackup-${db}" {
+    }) jobs // lib.optionalAttrs (pgBackup.enable && !pgBackup.backupAll) (lib.listToAttrs (map (db:
+      lib.nameValuePair "postgresqlBackup-${db}" {
         onFailure = [ "backup-failure-mail@%n.service" ];
       }) pgBackup.databases));
 
@@ -169,7 +167,7 @@ in
     # "f" creates a fresh stamp only if missing, so a newly added job gets a
     # day of grace before the stale check complains.
     systemd.tmpfiles.rules = [ "d ${statusDir} 0755 root root -" ]
-      ++ map (name: "f ${statusDir}/${name} 0644 root root -") (attrNames jobs);
+      ++ map (name: "f ${statusDir}/${name} 0644 root root -") (lib.attrNames jobs);
 
     sops.secrets."backup-mail-password".mode = "0400";
 

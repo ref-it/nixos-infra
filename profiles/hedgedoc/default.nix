@@ -1,23 +1,21 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.hedgedoc;
 in
 {
   options.profiles.hedgedoc = {
-    enable = mkEnableOption (mdDoc "Enable the Hedgedoc profile");
+    enable = lib.mkEnableOption "Enable the Hedgedoc profile";
 
-    fqdn = mkOption {
-      type = types.str;
-      description = mdDoc ''
+    fqdn = lib.mkOption {
+      type = lib.types.str;
+      description = ''
         The FQDN for the nginx vHost of Hedgedoc.
       '';
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     networking.firewall.allowedTCPPorts = [ 80 443 ];
 
     sops.secrets = {

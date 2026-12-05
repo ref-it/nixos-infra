@@ -1,41 +1,39 @@
 { config, lib, pkgs, ... }:
 
-with lib;
-
 let
   cfg = config.profiles.nextcloud;
 in
 {
   options.profiles.nextcloud = {
-    enable = mkEnableOption (mdDoc "Enable the Nextcloud profile");
+    enable = lib.mkEnableOption "Enable the Nextcloud profile";
 
-    fqdn = mkOption {
-      type = types.str;
-      description = mdDoc ''
+    fqdn = lib.mkOption {
+      type = lib.types.str;
+      description = ''
         The FQDN for the nginx vHost of the Nextcloud.
       '';
     };
 
-    extraDomains = mkOption {
-      type = types.listOf types.str;
+    extraDomains = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
       default = [];
-      description = mdDoc ''
+      description = ''
         Additional domains under which the Nextcloud shoud be reachable.
       '';
     };
 
-    trustedProxies = mkOption {
-      type = types.listOf types.str;
+    trustedProxies = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
       default = [];
-      description = mdDoc ''
+      description = ''
         Trusted proxies for the Nextcloud.
       '';
     };
 
-    memoryGB = mkOption {
-      type = types.ints.positive;
+    memoryGB = lib.mkOption {
+      type = lib.types.ints.positive;
       default = 8;
-      description = mdDoc ''
+      description = ''
         Amount of RAM in GiB available to the host. Used to size the
         PostgreSQL memory settings; set this to the actual memory of the
         machine, otherwise PostgreSQL stays at its defaults.
@@ -43,7 +41,7 @@ in
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     networking.firewall.allowedTCPPorts = [ 80 443 ];
 
     sops.secrets = {
@@ -115,7 +113,7 @@ in
     services.postgresql.settings = {
       shared_buffers = "256MB";
       effective_cache_size = "${toString (cfg.memoryGB * 768)}MB";
-      maintenance_work_mem = "${toString (min 2048 (cfg.memoryGB * 64))}MB";
+      maintenance_work_mem = "${toString (lib.min 2048 (cfg.memoryGB * 64))}MB";
       work_mem = "16MB";
       random_page_cost = "1.1";
       effective_io_concurrency = 200;

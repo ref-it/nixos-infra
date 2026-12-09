@@ -17,6 +17,10 @@
 
     base.crowdsec.enable = true;
 
+    # Anubis for the vhosts defined directly here (httpProxy entries have
+    # their own anubis option).
+    base.anubis.virtualHosts."ep.stura-ilmenau.de" = { };
+
     systemd.network = {
       enable = true;
       networks = {
@@ -87,6 +91,23 @@
             proxyPass = "https://10.170.20.113";
             recommendedProxySettings = true;
             proxyWebsockets = true;
+          };
+          # The HTTP API (/api/1.x/…, /api/2/…) is only used by the DokuWiki
+          # etherpad plugin on web-2, which calls it without a user agent:
+          # only web-2, and not through Anubis. /api/version-status is
+          # requested by the pad page itself and stays under "/".
+          locations."~ ^/api/[0-9]" = {
+            proxyPass = "https://10.170.20.113";
+            recommendedProxySettings = true;
+            extraConfig = ''
+              allow 141.24.220.54;           # web-2.fem.tu-ilmenau.de
+              allow 2001:638:904:ffbf::54;   # web-2.fem.tu-ilmenau.de
+              allow 2001:638:904:ffbe::190;  # web-2
+              allow 2001:638:904:ffbe::191;  # web-2
+              allow 2001:638:904:ffbe::192;  # web-2
+              allow 2001:638:904:ffbe::193;  # web-2
+              deny all;
+            '';
           };
         };
         "help.stura-ilmenau.de" = {

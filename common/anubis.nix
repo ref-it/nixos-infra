@@ -37,6 +37,15 @@ in
           send "Mozilla" but can't solve one (e.g. app clients).
         '';
       };
+      options.allowPaths = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "^/api/" ];
+        description = ''
+          Path regexes let through unchecked, e.g. APIs called by other
+          servers (which may not even send a user agent, denied by default).
+        '';
+      };
     });
     default = { };
     description = ''
@@ -54,11 +63,20 @@ in
         REDIRECT_DOMAINS = lib.concatStringsSep "," ([ vhost ] ++ config.services.nginx.virtualHosts.${vhost}.serverAliases);
       };
       policy = {
+        # Our exceptions first: the first matching ALLOW/DENY decides, and
+        # the module would append them after the default rules.
+        useDefaultBotRules = false;
         extraBots = lib.imap0 (i: ua: {
           name = "allowed-client-${toString i}";
           user_agent_regex = ua;
           action = "ALLOW";
-        }) vhostCfg.allowUserAgents;
+        }) vhostCfg.allowUserAgents
+        ++ lib.imap0 (i: path: {
+          name = "allowed-path-${toString i}";
+          path_regex = path;
+          action = "ALLOW";
+        }) vhostCfg.allowPaths
+        ++ [ { import = "(data)/meta/default-config.yaml"; } ];
         # nginx treats any 2xx of the subrequest as "allowed", so a denial
         # must not answer 200 (Anubis' default).
         settings.status_codes = {

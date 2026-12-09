@@ -146,6 +146,7 @@
             "hedgedoc.stura-ilmenau.de"
           ];
           target = "https://10.170.20.114";
+          anubis = true;
         }
         {
           sources = [

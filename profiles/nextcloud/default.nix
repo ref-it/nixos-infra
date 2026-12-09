@@ -15,6 +15,11 @@ in
       '';
     };
 
+    anubis = lib.mkEnableOption ''
+      Anubis against AI scrapers for the web interface and share links.
+      WebDAV, OCS and the other *.php endpoints (sync clients, apps, CalDAV,
+      Collabora's WOPI) are not checked'';
+
     extraDomains = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [];
@@ -56,6 +61,33 @@ in
     services.nginx.virtualHosts."${cfg.fqdn}" = {
       forceSSL = true;
       enableACME = true;
+
+      # Share links also work as /index.php/s/<token>, which goes to the PHP
+      # location unchecked by Anubis. Send them to /s/<token> (308 keeps the
+      # method, e.g. the password form's POST). Except when "/" (checked)
+      # rewrote /s/ to /index.php/s/ itself: it marks the request, variables
+      # survive the internal redirect. $uri is normalized, so //index.php
+      # or %2E don't get around it.
+      locations."/".extraConfig = lib.mkIf cfg.anubis ''
+        set $anubis_checked 1;
+      '';
+      locations."~ \\.php(?:$|/)".extraConfig = lib.mkIf cfg.anubis ''
+        uninitialized_variable_warn off;
+        set $anubis_share "$anubis_checked:$uri";
+        if ($anubis_share ~ "^:/index\.php(/s/.*)$") {
+          return 308 $1$is_args$args;
+        }
+      '';
+    };
+
+    # Only "/": the pretty URLs of the web interface (/apps/…, /login,
+    # /s/<share>). Everything with .php in the path goes to the PHP location
+    # unchecked (/index.php/s/ is redirected above). Not the server level: fastcgi_intercept_errors would turn
+    # Nextcloud's own 401s (WebDAV) into redirects to Anubis.
+    base.anubis.virtualHosts.${cfg.fqdn} = lib.mkIf cfg.anubis {
+      locations = [ "/" ];
+      # Desktop client (mirall) and the apps send "Mozilla" too.
+      allowUserAgents = [ "mirall/|Nextcloud-" ];
     };
 
     services.nextcloud = {

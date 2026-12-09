@@ -77,6 +77,7 @@
       enable = true;
       fqdn = "cloud.stura-ilmenau.de";
       memoryGB = 8;
+      anubis = true;
     };
 
     profiles.nextcloud-talk-hpb = {

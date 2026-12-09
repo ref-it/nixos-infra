@@ -16,7 +16,11 @@ let
 in
 {
   options.base.crowdsec = {
-    enable = lib.mkEnableOption "CrowdSec with the nftables bouncer";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "CrowdSec with the nftables bouncer";
+    };
 
     simulation = lib.mkOption {
       type = lib.types.bool;
@@ -29,6 +33,7 @@ in
       default = [
         "141.24.0.0/16"
         "2001:638:904::/48"
+        "10.170.20.0/24"
       ];
       description = "Ranges (CIDR) that are never blocked.";
     };

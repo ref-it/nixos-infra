@@ -22,6 +22,8 @@
 
     base.primaryIP = "2001:638:904:ffd0::12";
 
+    base.crowdsec.enable = true;
+
     systemd.network = {
       enable = true;
       networks = {

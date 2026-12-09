@@ -8,6 +8,7 @@
 
     ./base-options.nix
     ./anubis.nix
+    ./crowdsec.nix
     ./backup.nix
     ./users.nix
 

@@ -15,11 +15,15 @@
 
     base.primaryIP = "2001:638:904:ffd0::6";
 
-    base.crowdsec.enable = true;
-
     # Anubis for the vhosts defined directly here (httpProxy entries have
     # their own anubis option).
     base.anubis.virtualHosts."ep.stura-ilmenau.de" = { };
+    # Lauti (calendar.stura-ilmenau.de, httpProxy entry with anubis = true).
+    base.anubis.virtualHosts."calendar.stura-ilmenau.de".allowPaths = [
+      # Subscribed feeds (/ical, /rss, /events/<id>/ical, /groups/<id>/rss,
+      # …): calendar apps like Thunderbird send "Mozilla" but can't solve it.
+      "/(ical|rss)/?$"
+    ];
 
     systemd.network = {
       enable = true;
@@ -163,6 +167,7 @@
             "calendar.stura-ilmenau.de"
           ];
           target = "http://10.170.20.121";
+          anubis = true;
         }
         {
           sources = [

@@ -41,8 +41,18 @@ in
       default = 8;
       description = ''
         Amount of RAM in GiB available to the host. Used to size the
-        PostgreSQL memory settings; set this to the actual memory of the
-        machine, otherwise PostgreSQL stays at its defaults.
+        PostgreSQL memory settings and the PHP-FPM pool; set this to the
+        actual memory of the machine.
+      '';
+    };
+
+    phpWorkers = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = cfg.memoryGB * 5;
+      defaultText = lib.literalExpression "config.profiles.nextcloud.memoryGB * 5";
+      description = ''
+        Maximum number of PHP-FPM workers (pm.max_children). A worker takes
+        roughly 50-150 MiB, memory_limit caps it at 512 MiB.
       '';
     };
   };
@@ -101,7 +111,25 @@ in
       maxUploadSize = "2048M";
       phpOptions = {
         "opcache.interned_strings_buffer" = "64";
-        "opcache.memory_consumption" = "1024";
+        "opcache.memory_consumption" = "256";
+        # Nextcloud plus the extra apps has more than the default 10000 files.
+        "opcache.max_accelerated_files" = "20000";
+        # Fewer stat() calls. Not validate_timestamps=0: autoUpdateApps
+        # replaces files in store-apps.
+        "opcache.revalidate_freq" = "60";
+        # The module ties memory_limit to maxUploadSize; uploads are
+        # streamed and don't need it.
+        memory_limit = lib.mkForce "512M";
+      };
+      # Module default is 120 workers, meant for 4 GiB of RAM.
+      poolSettings = {
+        "pm" = "dynamic";
+        "pm.max_children" = toString cfg.phpWorkers;
+        "pm.start_servers" = toString (lib.max 2 (cfg.phpWorkers / 4));
+        "pm.min_spare_servers" = toString (lib.max 1 (cfg.phpWorkers / 5));
+        "pm.max_spare_servers" = toString (lib.max 2 (cfg.phpWorkers / 2));
+        "pm.max_requests" = "1000";
+        "pm.status_path" = "/status";
       };
       database.createLocally = true;
       settings = {
@@ -126,18 +154,21 @@ in
       config = {
         dbtype = "pgsql";
       };
-      caching = {
-        redis = true;
-        memcached = true;
-      };
+      caching.redis = true;
       extraAppsEnable = true;
       extraApps = with config.services.nextcloud.package.packages.apps; {
-        inherit calendar contacts deck forms groupfolders notify_push polls richdocuments spreed tables tasks user_oidc;
+        inherit calendar contacts deck forms groupfolders polls richdocuments spreed tables tasks user_oidc;
       };
     };
 
+    # Clients get changes pushed instead of polling via PROPFIND. Not
+    # bendDomainToLocalhost: Collabora (host network) would then reach the
+    # cloud from localhost and fail the WOPI allowlist. Instead the host's
+    # own addresses go into trustedProxies.
+    services.nextcloud.notify_push.enable = true;
+
     services.postgresql.settings = {
-      shared_buffers = "256MB";
+      shared_buffers = "${toString (cfg.memoryGB * 256)}MB";
       effective_cache_size = "${toString (cfg.memoryGB * 768)}MB";
       maintenance_work_mem = "${toString (lib.min 2048 (cfg.memoryGB * 64))}MB";
       work_mem = "16MB";

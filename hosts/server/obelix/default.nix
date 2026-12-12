@@ -76,8 +76,12 @@
     profiles.nextcloud = {
       enable = true;
       fqdn = "cloud.stura-ilmenau.de";
-      memoryGB = 8;
+      memoryGB = 16;
+      # memoryGB * 5 = 80 leaves too little room next to PostgreSQL and Collabora.
+      phpWorkers = 50;
       anubis = true;
+      # notify_push connects to the public URL from the host itself.
+      trustedProxies = [ "2001:638:904:ffd0::12" "141.24.220.139" ];
     };
 
     profiles.nextcloud-talk-hpb = {

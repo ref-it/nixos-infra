@@ -98,6 +98,9 @@ in
       locations = [ "/" ];
       # Desktop client (mirall) and the apps send "Mozilla" too.
       allowUserAgents = [ "mirall/|Nextcloud-" ];
+      # Public calendars embedded in other sites: the challenge page must not
+      # be framed (X-Frame-Options). Strict, so that /embed/../ doesn't match.
+      allowPaths = [ "^/apps/calendar/embed/[A-Za-z0-9-]+(/[A-Za-z0-9-]+)*/?([?].*)?$" ];
     };
 
     services.nextcloud = {

@@ -2,6 +2,7 @@
 
 {
   imports = [
+    ./chronos
     ./collabora
     ./etherpad
     ./hedgedoc

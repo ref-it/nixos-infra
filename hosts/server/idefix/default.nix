@@ -44,6 +44,18 @@
 
     sops.defaultSopsFile = ./secrets.yaml;
 
+    profiles.chronos.clubs = [
+      {
+        name = "ilsc";
+        sourceDav = "https://ilsc.cloud/remote.php/dav/public-calendars/dWAN5ZRCyr5zJeoS/";
+        publicCalendar = "ILSC-Programm (Chronos)";
+        prefix = "ILSC e.V.";
+        tags = [ "ILSC" ];
+        defaultLocation = "";
+        color = "cornflowerblue";
+      }
+    ];
+
     profiles.lauti = {
       enable = true;
       fqdn = "calendar.stura-ilmenau.de";

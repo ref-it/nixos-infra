@@ -23,6 +23,12 @@
       # Subscribed feeds (/ical, /rss, /events/<id>/ical, /groups/<id>/rss,
       # …): calendar apps like Thunderbird send "Mozilla" but can't solve it.
       "/(ical|rss)/?$"
+      # Event list embedded in other sites: no challenge inside the iframe,
+      # where it depends on third-party cookies. Its CSS, JS and fonts are
+      # under /assets/ and would be challenged, too. Strict, so that
+      # /assets/../ doesn't match.
+      "^/embed/?([?].*)?$"
+      "^/assets/([A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*([?].*)?$"
     ];
 
     systemd.network = {

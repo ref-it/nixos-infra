@@ -45,6 +45,16 @@ in
               If set, only the given locations will be proxied.
             '';
           };
+          anubis = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = ''
+              Check requests to "/" with Anubis against AI scrapers (see
+              common/anubis.nix). Needs unrestrictedLocations = null. Only
+              for browser-facing sites: clients that send "Mozilla" but
+              can't solve a challenge are locked out.
+            '';
+          };
           restrictedLocations = lib.mkOption {
             type = lib.types.listOf lib.types.str;
             default = [];
@@ -120,6 +130,14 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = map (x: {
+      assertion = !x.anubis || x.unrestrictedLocations == null;
+      message = "profiles.reverse-proxy.httpProxy (${builtins.head x.sources}): anubis needs unrestrictedLocations = null.";
+    }) cfg.httpProxy;
+
+    base.anubis.virtualHosts = lib.listToAttrs (map (x: lib.nameValuePair (builtins.head x.sources) { })
+      (builtins.filter (x: x.anubis) cfg.httpProxy));
+
     networking.firewall.allowedTCPPorts = [ 80 443 ] ++
       (builtins.map (x: x.port) (builtins.filter (x: x.proto == "tcp") cfg.streamProxy));
     networking.firewall.allowedUDPPorts = builtins.map (x: x.port) (builtins.filter (x: x.proto == "udp") cfg.streamProxy);

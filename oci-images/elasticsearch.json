@@ -1,8 +1,8 @@
 {
   "imageName": "docker.io/library/elasticsearch",
-  "imageDigest": "sha256:d480487c6360c978ffd2a70202ac215bdc0ebababda0d113cf8a9473c992c3fd",
-  "hash": "sha256-hXqRHiuQje8zdDQMxbPMaCn1CrEkYJU/VEk+wBetLwU=",
+  "imageDigest": "sha256:5ec9e17ba2aefd2e7b7f3c68767523ec5d04d5b9d373c2cfa962e51a7ec717e4",
+  "hash": "sha256-xhzN67Fp4POC9yBdZVLqBnPEO695RN7WBTY49ViGXF4=",
   "finalImageName": "docker.io/library/elasticsearch",
-  "finalImageTag": "9.5.7",
+  "finalImageTag": "9.5.8",
   "tagPattern": "^9\\.[0-9]+\\.[0-9]+$"
 }

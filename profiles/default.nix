@@ -2,12 +2,12 @@
 
 {
   imports = [
+    ./calendar
     ./chronos
     ./collabora
     ./etherpad
     ./hedgedoc
     ./keycloak
-    ./lauti
     ./matrix
     ./nextcloud
     ./nextcloud-talk-hpb

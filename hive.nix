@@ -9,7 +9,7 @@ inputs:
       overlays = [
         (final: prev: let
           unstable = import inputs.nixpkgs-unstable { inherit (prev.stdenv.hostPlatform) system; };
-        in { inherit (unstable) lauti pretix; })
+        in { inherit (unstable) pretix; })
       ];
     };
 

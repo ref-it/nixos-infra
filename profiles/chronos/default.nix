@@ -119,7 +119,7 @@ let
       range = {
         min = lib.mkOption {
           type = lib.types.int;
-          default = 0;
+          default = -30;
           description = ''
             First day relative to today that is synchronized.
           '';
@@ -127,7 +127,7 @@ let
 
         max = lib.mkOption {
           type = lib.types.int;
-          default = 365;
+          default = 90;
           description = ''
             Last day relative to today that is synchronized.
           '';

@@ -132,6 +132,9 @@ in
         LOG_LEVEL = "warning";
         MAIL_MAILER = "log";
         TRUSTED_PROXIES = cfg.trustedProxies;
+        # Recurring events are expanded within this window.
+        CALENDAR_SYNC_PAST_DAYS = 30;
+        CALENDAR_SYNC_FUTURE_DAYS = 90;
         # Our IdP only sends the groups claim (OIDC_ALLOWED_GROUPS) when
         # the groups scope is requested.
         OIDC_SCOPES = [ "openid" "email" "profile" "groups" ];

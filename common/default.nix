@@ -3,20 +3,16 @@
 {
   imports = [
     inputs.sops.nixosModules.sops
-
-    (inputs.nixpkgs-unstable + "/nixos/modules/services/web-apps/lauti.nix")
+    inputs.calendar.nixosModules.default
 
     ./base-options.nix
     ./anubis.nix
     ./crowdsec.nix
     ./backup.nix
+    ./postgres-upgrade.nix
     ./users.nix
 
     ../profiles
-  ];
-
-  disabledModules = [
-    "services/web-apps/lauti.nix"
   ];
 
   config = {

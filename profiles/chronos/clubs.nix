@@ -39,14 +39,19 @@ let
       };
 
       prefix = lib.mkOption {
-        type = lib.types.str;
-        description = "Prefix of the event titles in the target calendar.";
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = ''
+          Prefix of the event titles in the target calendar
+          (`<icons> <prefix> | <title>`). Without one, titles are taken as
+          they are and get no icons.
+        '';
       };
 
       tags = lib.mkOption {
         type = lib.types.listOf lib.types.str;
-        default = [ config.prefix ];
-        defaultText = lib.literalExpression "[ prefix ]";
+        default = lib.optional (config.prefix != null) config.prefix;
+        defaultText = lib.literalExpression "lib.optional (prefix != null) prefix";
         description = "Categories added to the events in the target calendar.";
       };
 
@@ -77,14 +82,13 @@ let
     sourceSecret = field: placeholder."chronos-${club.name}-source-${field}";
   in {
     settings = {
-      calendars = [{
+      calendars = [({
         cal_primary = club.sourceDav;
         cal_name = if isPublic then club.publicCalendar else sourceSecret "calendar";
         cal_user = if isPublic then "" else sourceSecret "user";
         cal_passwd = if isPublic then "" else sourceSecret "passwd";
         time_zone = "Europe/Berlin";
         ignore_planned = true;
-        title_prefix = club.prefix;
         tags = club.tags;
         tags_excluded = cfg.excludedTags;
         default_location = club.defaultLocation;
@@ -94,7 +98,10 @@ let
           source_icons = !isPublic;
           target_icons = true;
         };
-      }];
+      } // lib.optionalAttrs (club.prefix != null) {
+        # Chronos defaults to none (title unchanged).
+        title_prefix = club.prefix;
+      })];
 
       target = {
         cal_primary = cfg.targetDav;

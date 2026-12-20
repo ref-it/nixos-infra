@@ -18,17 +18,20 @@
     # Anubis for the vhosts defined directly here (httpProxy entries have
     # their own anubis option).
     base.anubis.virtualHosts."ep.stura-ilmenau.de" = { };
-    # Lauti (calendar.stura-ilmenau.de, httpProxy entry with anubis = true).
+    # Calendar (calendar.stura-ilmenau.de, httpProxy entry with anubis = true).
     base.anubis.virtualHosts."calendar.stura-ilmenau.de".allowPaths = [
-      # Subscribed feeds (/ical, /rss, /events/<id>/ical, /groups/<id>/rss,
-      # …): calendar apps like Thunderbird send "Mozilla" but can't solve it.
-      "/(ical|rss)/?$"
-      # Event list embedded in other sites: no challenge inside the iframe,
-      # where it depends on third-party cookies. Its CSS, JS and fonts are
-      # under /assets/ and would be challenged, too. Strict, so that
-      # /assets/../ doesn't match.
+      # Calendar embedded in other sites: no challenge inside the iframe,
+      # where it depends on third-party cookies. Neither for what the embed
+      # page loads: its events (JSON feed, also public for other sites), the
+      # Vite build, the Livewire and Flux scripts, and the height script the
+      # embedding site includes. Strict, so that /build/assets/../ doesn't
+      # match.
       "^/embed/?([?].*)?$"
-      "^/assets/([A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*([?].*)?$"
+      "^/embed\\.js([?].*)?$"
+      "^/events\\.json([?].*)?$"
+      "^/build/assets/[A-Za-z0-9_-][A-Za-z0-9._-]*([?].*)?$"
+      "^/livewire-[0-9a-f]{8}/livewire(\\.csp)?(\\.min)?\\.js([?].*)?$"
+      "^/flux/flux(\\.min)?\\.js([?].*)?$"
     ];
 
     systemd.network = {
@@ -140,11 +143,6 @@
             };
           };
         };
-        "matrix-admin.stura.eu" = {
-          enableACME = true;
-          forceSSL = true;
-          locations."/".root = pkgs.synapse-admin;
-        };
         "stura.eu" = {
           serverAliases = [
             "www.stura.eu"
@@ -155,6 +153,16 @@
           forceSSL = true;
           locations = {
             "= /".return = "301 https://hub.stura-ilmenau.de/p/1";
+            # Matrix IDs are @…:stura.eu, Synapse runs at matrix.stura.eu.
+            "= /.well-known/matrix/server".extraConfig = ''
+              default_type application/json;
+              return 200 '${builtins.toJSON { "m.server" = "matrix.stura.eu:443"; }}';
+            '';
+            "= /.well-known/matrix/client".extraConfig = ''
+              default_type application/json;
+              add_header Access-Control-Allow-Origin *;
+              return 200 '${builtins.toJSON { "m.homeserver".base_url = "https://matrix.stura.eu"; }}';
+            '';
             "/".return = "301 https://www.stura-ilmenau.de$request_uri";
           };
         };
@@ -186,8 +194,14 @@
           sources = [
             "matrix.stura.eu"
           ];
-          unrestrictedLocations = [ "~ ^(/_matrix|/_synapse/client|/_synapse/admin)" ];
+          unrestrictedLocations = [ "~ ^(/_matrix|/_synapse/client)" ];
           target = "http://10.170.20.107:8008";
+        }
+        {
+          sources = [
+            "element.stura.eu"
+          ];
+          target = "http://10.170.20.107:8080";
         }
         {
           sources = [

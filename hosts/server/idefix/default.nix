@@ -8,6 +8,8 @@
   config = {
     system.stateVersion = "26.05";
 
+    services.postgresql.package = pkgs.postgresql_18;
+
     boot.loader.systemd-boot.enable = true;
     boot.loader.efi.canTouchEfiVariables = true;
 
@@ -49,16 +51,15 @@
         name = "ilsc";
         sourceDav = "https://ilsc.cloud/remote.php/dav/public-calendars/dWAN5ZRCyr5zJeoS/";
         publicCalendar = "ILSC-Programm (Chronos)";
-        prefix = "ILSC e.V.";
-        tags = [ "ILSC" ];
-        defaultLocation = "";
-        color = "cornflowerblue";
       }
     ];
 
-    profiles.lauti = {
+    profiles.calendar = {
       enable = true;
       fqdn = "calendar.stura-ilmenau.de";
+      oidc = {
+        allowedGroups = [ "ref-it" ];
+      };
     };
   };
 }

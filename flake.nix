@@ -7,6 +7,9 @@
     sops.inputs.nixpkgs.follows = "nixpkgs";
     colmena.url = "github:zhaofengli/colmena";
     colmena.inputs.nixpkgs.follows = "nixpkgs";
+
+    calendar.url = "github:ref-it/calendar";
+    calendar.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs = { self, nixpkgs, colmena, sops, ... }@inputs: let

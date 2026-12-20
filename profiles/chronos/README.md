@@ -30,11 +30,16 @@ profiles.chronos.clubs = [{
   name = "ilsc";
   sourceDav = "https://cloud.example.org/remote.php/dav/public-calendars/<token>/";
   publicCalendar = "Programm";  # display name; omit for sources with a login
-  prefix = "ILSC e.V.";
-  tags = [ "ILSC" ];            # default: [ prefix ]
+  prefix = "ILSC e.V.";         # optional, see below
+  tags = [ "ILSC" ];            # default: [ prefix ], or [ ] without one
   color = "cornflowerblue";
 }];
 ```
+
+Without `prefix`, titles reach the target as they are, and without icons:
+Chronos only adds those together with a prefix. Either way it drops everything
+up to the first `|` of a source title, taking it for an old prefix, so
+"Konzert | Band" arrives as "Band".
 
 The secrets are declared automatically and only need values in the host's
 `secrets.yaml`:

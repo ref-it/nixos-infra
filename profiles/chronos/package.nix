@@ -15,7 +15,30 @@ python3Packages.buildPythonApplication rec {
 
   # Upstream ships neither a console script (only `python -m chronos`) nor a
   # package-data declaration for the logging preset the app reads at startup.
+  #
+  # Recurring source events are expanded into one occurrence per date, all
+  # sharing the series' UID and told apart only by RECURRENCE-ID. Upstream keys
+  # events by UID alone, so the occurrences overwrite each other and only one
+  # per series reaches the target. The RECURRENCE-ID is appended to the key;
+  # events without one keep their old key, so existing targets stay matched.
   postPatch = ''
+    substituteInPlace src/chronos/chronos_event.py \
+      --replace-fail \
+        '        return f"{self.uid}".encode("utf-8")' \
+        '        rid = self.ical.get("recurrence-id")
+            if rid is not None:
+                return f"{self.uid}_{rid.to_ical().decode()}".encode("utf-8")
+            return f"{self.uid}".encode("utf-8")'
+
+    # Descriptions are cleaned up in their escaped iCal form (`\n`, `\,`) and
+    # handed back as such, so icalendar escapes them a second time on writing
+    # and the target shows literal backslashes. Unescape them before that.
+    substituteInPlace src/chronos/chronos_event.py \
+      --replace-fail \
+        '        result = icalendar.vText(nocmt)' \
+        '        nocmt = regex.sub(r"\\([\\,;nN])", lambda m: "\n" if m.group(1) in "nN" else m.group(1), nocmt)
+            result = icalendar.vText(nocmt)'
+
     cat >> pyproject.toml <<'EOF'
 
     [project.scripts]

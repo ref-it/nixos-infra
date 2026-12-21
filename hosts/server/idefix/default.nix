@@ -40,6 +40,9 @@
           address = [
             "10.170.20.121/24"
           ];
+          gateway = [
+            "10.170.20.1"
+          ];
         };
       };
     };
@@ -51,6 +54,11 @@
         name = "ilsc";
         sourceDav = "https://ilsc.cloud/remote.php/dav/public-calendars/dWAN5ZRCyr5zJeoS/";
         publicCalendar = "ILSC-Programm (Chronos)";
+      }
+      {
+        name = "unikat";
+        sourceDav = "https://cloud.tu-ilmenau.de/remote.php/dav/public-calendars/gDqLtwpybCyswP3o/";
+        publicCalendar = "Veranstaltungen (unikat)";
       }
     ];
 

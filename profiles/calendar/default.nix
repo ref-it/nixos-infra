@@ -125,6 +125,13 @@ in
         clientSecretFile = config.sops.secrets."calendar-oidc-client-secret".path;
       };
       environmentFile = config.sops.templates."calendar-env".path;
+      publicFiles = lib.genAttrs [
+        "logo.svg"
+        "logo-small.svg"
+        "favicon.svg"
+        "favicon.png"
+        "apple-touch-icon.png"
+      ] (name: ./public + "/${name}");
       settings = {
         APP_NAME = "Studentischer Veranstaltungskalender";
         APP_TIMEZONE = "Europe/Berlin";

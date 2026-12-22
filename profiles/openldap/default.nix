@@ -293,6 +293,7 @@ in
       extraInputRules = ''
         ip saddr 10.170.20.103 tcp dport { 389, 636 } accept comment "obelix"
         ip saddr 10.170.20.104 tcp dport { 389, 636 } accept comment "miraculix"
+        ip6 saddr 2001:638:904:ffd0::22 tcp dport 636 accept comment "troubadix"
         ip6 saddr 2001:638:904:ffbe::190 tcp dport { 389, 636 } accept comment "web-2"
         ip6 saddr 2001:638:904:ffbe::191 tcp dport { 389, 636 } accept comment "web-2"
         ip6 saddr 2001:638:904:ffbe::192 tcp dport { 389, 636 } accept comment "web-2"

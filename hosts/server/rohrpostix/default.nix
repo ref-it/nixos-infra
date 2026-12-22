@@ -220,7 +220,7 @@
         }
         {
           sources = [
-            "element.stura.eu"
+            "element.stura-ilmenau.de"
           ];
           target = "http://10.170.20.107:8080";
         }
@@ -232,6 +232,12 @@
         }
       ];
       redirectPermanent = [
+        {
+          sources = [
+            "element.stura.eu"
+          ];
+          target = "element.stura-ilmenau.de";
+        }
         {
           sources = [
             "stura.tu-ilmenau.de"

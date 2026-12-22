@@ -52,6 +52,7 @@
       fqdn = "ldap.stura-ilmenau.de";
       realms.stura.services = {
         limesurvey = {};
+        matrix = {};
         nextcloud = {};
         zammad = {};
       };

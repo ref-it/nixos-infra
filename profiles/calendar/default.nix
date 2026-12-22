@@ -11,8 +11,17 @@
 #
 # Manual sync: calendar-artisan calendar:sync [group]
 #
-# Backup: nightly database dump plus /var/lib/calendar (APP_KEY, uploaded
-# logos) to the borg repo "calendar" (see common/backup.nix).
+# Monitors (/display/<token>, set up in the backend): slides with events,
+# DWD weather, canteen menus, images/videos and NINA warnings. The scheduler
+# fetches the data (monitors:weather, monitors:warnings, monitors:canteens).
+# Changes reach the monitors via WebSocket (Laravel Reverb, service
+# calendar-reverb, nginx forwards /app/ to it); its key and secret are
+# generated in /var/lib/calendar/reverb-{key,secret}. rohrpostix proxies /app/
+# with WebSocket upgrade and lets /display/ and /storage/ past Anubis.
+#
+# Backup: nightly database dump plus /var/lib/calendar (APP_KEY, Reverb keys,
+# uploaded logos and monitor media) to the borg repo "calendar" (see
+# common/backup.nix).
 
 let
   cfg = config.profiles.calendar;
@@ -125,6 +134,18 @@ in
         clientSecretFile = config.sops.secrets."calendar-oidc-client-secret".path;
       };
       environmentFile = config.sops.templates."calendar-env".path;
+      monitors = {
+        # Images and videos up to 100 MiB (the upstream default); rohrpostix
+        # allows 512 MiB.
+        maxUploadSize = 100;
+        websocket = {
+          enable = true;
+          # Per client IP, but every connection comes from the reverse proxy:
+          # the real per-client limit is set on rohrpostix. This only caps
+          # the total, like Reverb's own REVERB_APP_MAX_CONNECTIONS (500).
+          connectionsPerAddress = 500;
+        };
+      };
       publicFiles = lib.genAttrs [
         "logo.svg"
         "logo-small.svg"

@@ -9,7 +9,6 @@
     ./anubis.nix
     ./crowdsec.nix
     ./backup.nix
-    ./postgres-upgrade.nix
     ./users.nix
 
     ../profiles

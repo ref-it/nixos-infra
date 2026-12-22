@@ -32,6 +32,12 @@
       "^/build/assets/[A-Za-z0-9_-][A-Za-z0-9._-]*([?].*)?$"
       "^/livewire-[0-9a-f]{8}/livewire(\\.csp)?(\\.min)?\\.js([?].*)?$"
       "^/flux/flux(\\.min)?\\.js([?].*)?$"
+      # Monitors (kiosk browsers): the display page polls its data.json and
+      # only reloads on a new version, so once the Anubis cookie expired it
+      # would keep showing stale data. The token in the path is the secret.
+      # Their images and videos, group logos.
+      "^/display/[A-Za-z0-9]+(/data\\.json)?([?].*)?$"
+      "^/storage/([A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*([?].*)?$"
     ];
 
     systemd.network = {
@@ -74,7 +80,22 @@
     };
 
     services.nginx = {
+      # Calendar monitors: WebSocket (Laravel Reverb) behind /app/. Not one
+      # of the Anubis locations, Reverb checks the Origin itself. At most 20
+      # connections per client, like the upstream module (on idefix every
+      # connection comes from here).
+      appendHttpConfig = ''
+        limit_conn_zone $binary_remote_addr zone=calendar_websocket:10m;
+      '';
       virtualHosts = {
+        "calendar.stura-ilmenau.de".locations."/app/" = {
+          proxyPass = "http://10.170.20.121";
+          proxyWebsockets = true;
+          extraConfig = ''
+            proxy_read_timeout 120s;
+            limit_conn calendar_websocket 20;
+          '';
+        };
         "auth.stura-ilmenau.de" = {
           forceSSL = true;
           enableACME = true;
@@ -199,7 +220,7 @@
         }
         {
           sources = [
-            "element.stura.eu"
+            "element.stura-ilmenau.de"
           ];
           target = "http://10.170.20.107:8080";
         }
@@ -209,19 +230,14 @@
           ];
           target = "http://10.170.20.112";
         }
-        {
-          sources = [
-            "vault.stura-ilmenau.de"
-          ];
-          target = "https://10.170.20.120";
-          websocket = {
-            enable = true;
-            target = "https://10.170.20.120";
-            locations = [ "/" ];
-          };
-        }
       ];
       redirectPermanent = [
+        {
+          sources = [
+            "element.stura.eu"
+          ];
+          target = "element.stura-ilmenau.de";
+        }
         {
           sources = [
             "stura.tu-ilmenau.de"

@@ -1,0 +1,45 @@
+name: "Update OCI images"
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/install-nix-action@v31
+      - id: update
+        run: |
+          ./update-oci-images.sh | tee "$RUNNER_TEMP/summary.txt"
+          if git diff --quiet; then
+            echo "changed=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >>"$GITHUB_OUTPUT"
+          fi
+        shell: nix develop -c bash -e -o pipefail {0}
+      # A pull request opened with GITHUB_TOKEN does not trigger build.yaml.
+      - if: steps.update.outputs.changed == 'true'
+        run: colmena build --parallel 1
+        shell: nix develop -c bash -e {0}
+      - if: steps.update.outputs.changed == 'true'
+        id: body
+        run: |
+          {
+            echo "text<<EOF"
+            grep -- '->' "$RUNNER_TEMP/summary.txt"
+            echo
+            echo "colmena build succeeded. Hosts pick this up on their next autoUpgrade after merging."
+            echo "EOF"
+          } >>"$GITHUB_OUTPUT"
+      - if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: update-oci-images
+          delete-branch: true
+          title: "Update OCI images"
+          commit-message: "Update OCI images"
+          body: ${{ steps.body.outputs.text }}

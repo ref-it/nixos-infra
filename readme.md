@@ -31,10 +31,14 @@ Some Examples:
 
 ## Updating
 
-- NixOS packages: `nix flake update`
+- NixOS packages: `nix flake update`.
+  GitHub Actions runs it daily (`.github/workflows/update-flake-lock.yaml`),
+  builds all hosts and opens a pull request `update-flake-lock` if any input changed.
 - OCI container images (`oci-images/*.json`): `./update-oci-images.sh` inside `nix develop`.
   It pins every image to its newest tag matching the image's `tagPattern`.
   `./update-oci-images.sh <name> [tag]` updates a single image, optionally to an exact tag.
   See the header of the script for how to add a new image.
+  GitHub Actions runs it daily (`.github/workflows/update-oci-images.yaml`),
+  builds all hosts and opens a pull request `update-oci-images` if any image changed.
 
 Then review the diff and deploy as usual.

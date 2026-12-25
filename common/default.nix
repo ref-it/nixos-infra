@@ -14,29 +14,20 @@
     ../profiles
   ];
 
-  config = {
-    boot.tmp.useTmpfs = true;
+  config = lib.mkMerge [
+  {
     networking.nftables.enable = true;
     networking.firewall.enable = true;
     networking.firewall.allowPing = true;
     networking.firewall.rejectPackets = true;
 
-    networking.useDHCP = false;
-    networking.dhcpcd.enable = false;
-
     deployment.targetUser = null;
-    deployment.targetHost = config.base.primaryIP;
 
     networking.domain = "infra.stura-ilmenau.de";
 
-    networking.nameservers = [
-      "2001:638:904:ffcc::3"
-      "2001:638:904:ffcc::4"
-    ];
-
     time.timeZone = "Europe/Berlin";
 
-    i18n.defaultLocale = "en_US.UTF-8";
+    i18n.defaultLocale = lib.mkDefault "en_US.UTF-8";
     console = {
       font = "Lat2-Terminus16";
       keyMap = "de-latin1";
@@ -46,17 +37,10 @@
 
     system.autoUpgrade = {
       enable = true;
-      allowReboot = true;
       flake = "github:ref-it/nixos-infra";
       dates = "01:00";
       randomizedDelaySec = "30min";
-      rebootWindow = {
-        lower = "00:30";
-        upper = "02:30";
-      };
     };
-
-    services.qemuGuest.enable = true;
 
     environment.systemPackages = with pkgs; [
       htop
@@ -123,5 +107,37 @@
       acceptTerms = true;
       defaults.email = "it@stura-ilmenau.de";
     };
-  };
+  }
+
+  (lib.mkIf (config.base.role == "server") {
+    boot.tmp.useTmpfs = true;
+
+    networking.useDHCP = false;
+    networking.dhcpcd.enable = false;
+    networking.nameservers = [
+      "2001:638:904:ffcc::3"
+      "2001:638:904:ffcc::4"
+    ];
+
+    deployment.targetHost = config.base.primaryIP;
+
+    system.autoUpgrade = {
+      allowReboot = true;
+      rebootWindow = {
+        lower = "00:30";
+        upper = "02:30";
+      };
+    };
+
+    services.qemuGuest.enable = true;
+  })
+
+  (lib.mkIf (config.base.role != "server") {
+    # Laptops and desktops: deployed on the machine itself (colmena
+    # apply-local), via SSH too if they have a fixed primaryIP. Otherwise
+    # they pull the nightly upgrade (when they're on) and never reboot.
+    deployment.targetHost = config.base.primaryIP;
+    deployment.allowLocalDeployment = true;
+  })
+  ];
 }

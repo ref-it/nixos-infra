@@ -18,7 +18,8 @@ in
   options.base.crowdsec = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = config.base.role == "server";
+      defaultText = lib.literalExpression ''config.base.role == "server"'';
       description = "CrowdSec with the nftables bouncer";
     };
 

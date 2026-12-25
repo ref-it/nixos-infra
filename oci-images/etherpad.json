@@ -1,0 +1,8 @@
+{
+  "imageName": "etherpad/etherpad",
+  "finalImageName": "etherpad/etherpad",
+  "finalImageTag": "3.4.0",
+  "tagPattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+  "imageDigest": "sha256:0651f5a6b283430062cb211023693afa339fbb84ba7309032c0df1d7f0dae125",
+  "hash": "sha256-/jEqiLZKUArZX2uW4sarhjSAhMzFqlHiicNYYbjsCNU="
+}

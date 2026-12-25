@@ -14,6 +14,15 @@ keys:
   - &srv_troubadix age1k0njnn7z8l3j600hhaux5fu0hy2gulp9kj4crauvsxzswt0pcddsu8pcl4
 
 creation_rules:
+  # Shared by all laptops (profiles/desktop-gnome): add each laptop's key.
+  - path_regex: profiles/desktop-gnome/secrets.yaml$
+    key_groups:
+      - age:
+        - *admin_schlagma
+        - *admin_marco
+        - *admin_malte
+        pgp:
+        - *admin_netali
   - path_regex: hosts/server/automatix/secrets.yaml$
     key_groups:
       - age:

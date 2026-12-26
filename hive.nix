@@ -6,6 +6,12 @@ inputs:
 
     nixpkgs = import inputs.nixpkgs {
       system = "x86_64-linux";
+      # Unfree, only these (laptops and desktops, profiles/desktop-gnome):
+      # Kyocera's print driver and Visual Studio Code.
+      config.allowUnfreePredicate = pkg: builtins.elem (inputs.nixpkgs.lib.getName pkg) [
+        "cups-kyodialog"
+        "vscode"
+      ];
       overlays = [
         (final: prev: let
           unstable = import inputs.nixpkgs-unstable { inherit (prev.stdenv.hostPlatform) system; };

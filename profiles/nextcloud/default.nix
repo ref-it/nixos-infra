@@ -170,6 +170,13 @@ in
     # own addresses go into trustedProxies.
     services.nextcloud.notify_push.enable = true;
 
+    # Log-in only via OIDC (/login?direct=1 stays as admin fallback).
+    # Accounts are named after the entryUUID, which StuMV sends as `sub`.
+    systemd.services.nextcloud-setup.script = lib.mkAfter ''
+      ${config.services.nextcloud.occ}/bin/nextcloud-occ config:app:set user_oidc provider-1-mappingUid --value=sub
+      ${config.services.nextcloud.occ}/bin/nextcloud-occ config:app:set user_oidc allow_multiple_user_backends --value=0
+    '';
+
     services.postgresql.settings = {
       shared_buffers = "${toString (cfg.memoryGB * 256)}MB";
       effective_cache_size = "${toString (cfg.memoryGB * 768)}MB";

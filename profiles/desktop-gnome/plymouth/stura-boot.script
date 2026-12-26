@@ -1,0 +1,161 @@
+Window.SetBackgroundTopColor(0.17, 0.17, 0.18);
+Window.SetBackgroundBottomColor(0.10, 0.10, 0.11);
+
+screen.w = Window.GetWidth();
+screen.h = Window.GetHeight();
+screen.cx = Window.GetX() + screen.w / 2;
+screen.y = Window.GetY();
+
+frame = 0;
+
+# Wallpaper, scaled to cover the screen
+wallpaper.image = Image("wallpaper.png");
+wallpaper.scale = Math.Max(screen.w / wallpaper.image.GetWidth(), screen.h / wallpaper.image.GetHeight());
+wallpaper.image = wallpaper.image.Scale(wallpaper.scale * wallpaper.image.GetWidth(), wallpaper.scale * wallpaper.image.GetHeight());
+wallpaper.sprite = Sprite(wallpaper.image);
+wallpaper.sprite.SetPosition(screen.cx - wallpaper.image.GetWidth() / 2, screen.y + screen.h / 2 - wallpaper.image.GetHeight() / 2, -1000);
+
+fun ease(t)
+{
+  t = Math.Clamp(t, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+# Logo
+logo.image = Image("logo.png");
+logo.w = Math.Min(0.4 * screen.w, logo.image.GetWidth());
+logo.image = logo.image.Scale(logo.w, logo.w * logo.image.GetHeight() / logo.image.GetWidth());
+logo.h = logo.image.GetHeight();
+logo.sprite = Sprite(logo.image);
+logo.x = screen.cx - logo.w / 2;
+logo.y = screen.y + screen.h * 0.4 - logo.h;
+logo.sprite.SetPosition(logo.x, logo.y, 100);
+logo.sprite.SetOpacity(0);
+
+# Loading animation: a wave running through five dots
+dots.count = 5;
+dots.size = Math.Max(6, Math.Int(logo.w * 0.016));
+dots.gap = dots.size * 1.6;
+dots.x = screen.cx - ((dots.count - 1) * dots.gap + dots.size) / 2;
+dots.y = logo.y + logo.h + logo.h * 0.9;
+dots.image = Image("dot.png").Scale(dots.size, dots.size);
+for (i = 0; i < dots.count; i++)
+{
+  dot[i] = Sprite(dots.image);
+  dot[i].SetPosition(dots.x + i * dots.gap, dots.y, 150);
+  dot[i].SetOpacity(0);
+}
+
+# 50 frames per second, one wave every 1.4 s; hidden behind a password prompt
+dialog_shown = 0;
+
+fun animate()
+{
+  logo.sprite.SetOpacity(ease(frame / 40));
+  fade = ease((frame - 30) / 30) * (1 - global.dialog_shown);
+  for (i = 0; i < dots.count; i++)
+  {
+    phase = (frame / 70 - i * 0.12) * 2 * 3.14159;
+    wave = Math.Max(0, Math.Sin(phase));
+    wave = wave * wave;
+    dot[i].SetOpacity(fade * (0.3 + 0.7 * wave));
+  }
+}
+
+fun refresh_callback()
+{
+  frame++;
+  animate();
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# Password prompt (encrypted disks)
+fun dialog_setup()
+{
+  local.box;
+  local.entry;
+
+  box.image = Image("box.png");
+  box.x = screen.cx - box.image.GetWidth() / 2;
+  box.y = logo.y + logo.h + Math.Max(120, logo.h * 1.5);
+  box.sprite = Sprite(box.image);
+  box.sprite.SetPosition(box.x, box.y, 10000);
+
+  entry.image = Image("entry.png");
+  entry.x = screen.cx - entry.image.GetWidth() / 2;
+  entry.y = box.y + box.image.GetHeight() - 30 - entry.image.GetHeight();
+  entry.sprite = Sprite(entry.image);
+  entry.sprite.SetPosition(entry.x, entry.y, 10001);
+
+  prompt.sprite = Sprite();
+  prompt.sprite.SetZ(10001);
+
+  global.dialog.box = box;
+  global.dialog.entry = entry;
+  global.dialog.prompt = prompt;
+  global.dialog.bullet_image = Image("bullet.png");
+}
+
+fun dialog_opacity(opacity)
+{
+  global.dialog_shown = opacity;
+  dialog.box.sprite.SetOpacity(opacity);
+  dialog.entry.sprite.SetOpacity(opacity);
+  dialog.prompt.sprite.SetOpacity(opacity);
+  for (index = 0; dialog.bullet[index]; index++)
+    dialog.bullet[index].sprite.SetOpacity(opacity);
+}
+
+fun display_normal_callback()
+{
+  if (global.dialog)
+    dialog_opacity(0);
+}
+
+fun display_password_callback(prompt, bullets)
+{
+  if (!global.dialog)
+    dialog_setup();
+  dialog_opacity(1);
+
+  if (prompt == "")
+    prompt = "Passwort";
+  image = Image.Text(prompt, 0.85, 0.85, 0.85, 1, "Sans 14");
+  dialog.prompt.sprite.SetImage(image);
+  dialog.prompt.sprite.SetX(screen.cx - image.GetWidth() / 2);
+  dialog.prompt.sprite.SetY(dialog.box.y + 26);
+
+  spacing = dialog.bullet_image.GetWidth() + 6;
+  max = Math.Int((dialog.entry.image.GetWidth() - 20) / spacing);
+  for (index = 0; dialog.bullet[index] || index < max; index++)
+  {
+    if (!dialog.bullet[index])
+    {
+      dialog.bullet[index].sprite = Sprite(dialog.bullet_image);
+      dialog.bullet[index].sprite.SetPosition(
+        dialog.entry.x + 12 + index * spacing,
+        dialog.entry.y + dialog.entry.image.GetHeight() / 2 - dialog.bullet_image.GetHeight() / 2,
+        10002);
+    }
+    if (index < bullets)
+      dialog.bullet[index].sprite.SetOpacity(1);
+    else
+      dialog.bullet[index].sprite.SetOpacity(0);
+  }
+}
+
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+# Messages (e.g. file system checks) at the bottom
+message.sprite = Sprite();
+message.sprite.SetZ(10000);
+
+fun message_callback(text)
+{
+  image = Image.Text(text, 0.6, 0.6, 0.6, 1, "Sans 12");
+  message.sprite.SetImage(image);
+  message.sprite.SetX(screen.cx - image.GetWidth() / 2);
+  message.sprite.SetY(screen.y + screen.h - 3 * image.GetHeight());
+}
+Plymouth.SetMessageFunction(message_callback);

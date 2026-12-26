@@ -5,6 +5,7 @@
     ./calendar
     ./chronos
     ./collabora
+    ./desktop-gnome
     ./etherpad
     ./hedgedoc
     ./keycloak

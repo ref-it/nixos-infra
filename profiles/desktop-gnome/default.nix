@@ -1,10 +1,11 @@
 { config, lib, pkgs, ... }:
 
-# GNOME desktop for laptops and desktops (base.role = "laptop" or
-# "desktop"). Defaults for all users are set via dconf
+# GNOME desktop for laptops and PCs (base.role = "client"). Local accounts
+# (localUsers) and the guest account (guest.enable) can be combined.
+# Defaults for all users are set via dconf
 # (programs.dconf.profiles), keys listed in `locks` can't be changed by users.
 #
-# Public PCs: guest.enable logs in the account "gast" (no password)
+# Guest account: guest.enable logs in the account "gast" (no password)
 # automatically, after boot and again after every logout. Nothing a guest
 # does may outlast the session, so at logout (and at boot) gast-cleanup
 #   - empties its home (a tmpfs) and removes its files in /tmp, /var/tmp and
@@ -48,6 +49,8 @@ let
 
   kyoceraNames = lib.attrNames cfg.kyoceraPrinters;
 
+  backupUsers = lib.filterAttrs (_: user: user.backup) cfg.localUsers;
+
   guest = {
     name = "gast";
     uid = 2000;
@@ -56,7 +59,7 @@ let
 in
 {
   options.profiles.desktop-gnome = {
-    enable = lib.mkEnableOption "the GNOME desktop for laptops and desktops";
+    enable = lib.mkEnableOption "the GNOME desktop for laptops and PCs";
 
     localUsers = lib.mkOption {
       type = lib.types.attrsOf (lib.types.submodule {
@@ -64,6 +67,11 @@ in
           type = lib.types.str;
           description = "Full name shown on the login screen.";
         };
+        options.backup = lib.mkEnableOption ''
+          a daily borg backup of the home directory to the Storage Box
+          (repository `home-<name>`). Needs the host secrets `borg-ssh-config`
+          and `borg-passphrase`, see common/backup.nix
+        '';
       });
       default = { };
       example = { konsul.description = "Konsul"; };
@@ -154,7 +162,7 @@ in
   config = lib.mkIf cfg.enable (lib.mkMerge [ {
     assertions = [{
       assertion = config.base.role != "server";
-      message = "profiles.desktop-gnome is meant for base.role = \"laptop\" or \"desktop\".";
+      message = "profiles.desktop-gnome is meant for base.role = \"client\".";
     }];
 
     # SSDs from 120 GB, the system is ~23 GiB and a big nixpkgs update briefly
@@ -207,6 +215,12 @@ in
     networking.networkmanager.enable = true;
 
     services.displayManager.gdm.enable = true;
+    # Shown 48 px high below the user list, instead of the NixOS logo.
+    programs.dconf.profiles.gdm.databases = lib.mkBefore [{
+      settings."org/gnome/login-screen".logo = "${pkgs.runCommand "stura-gdm-logo.png" {
+        nativeBuildInputs = [ pkgs.librsvg ];
+      } "rsvg-convert -h 144 ${./stura-logo.svg} -o $out"}";
+    }];
     services.desktopManager.gnome.enable = true;
     # Accounts come from this repo; and a fresh guest home would get it at
     # every login.
@@ -410,12 +424,12 @@ in
           picture-uri = "file://${./wallpaper.png}";
           picture-uri-dark = "file://${./wallpaper.png}";
           picture-options = "zoom";
-          primary-color = "#262628";
+          primary-color = "#1f1f22";
         };
         "org/gnome/desktop/screensaver" = {
           picture-uri = "file://${./wallpaper.png}";
           picture-options = "zoom";
-          primary-color = "#262628";
+          primary-color = "#1f1f22";
         };
         "org/gnome/shell" = {
           favorite-apps = [
@@ -510,6 +524,50 @@ in
       neededForUsers = true;
     }) cfg.localUsers;
   }
+
+  (lib.mkIf (backupUsers != { }) {
+    services.borgbackup.jobs = lib.mapAttrs' (name: _: lib.nameValuePair "home-${name}" {
+      user = "root";
+      group = "root";
+      repo = "ssh://backup:23/./home-${name}";
+      paths = [ config.users.users.${name}.home ];
+      exclude = map (p: "${config.users.users.${name}.home}/${p}") [
+        ".cache"
+        ".local/share/Trash"
+        ".var/app/*/cache"
+      ];
+      doInit = true;
+      startAt = "*-*-* 12:30:00";
+      # Laptops are often off at that time: run at the next start instead.
+      persistentTimer = true;
+      inhibitsSleep = true;
+      encryption.mode = "repokey-blake2";
+      encryption.passCommand = "cat ${config.sops.secrets."borg-passphrase".path}";
+      compression = "auto,zstd";
+      prune.keep = {
+        daily = 7;
+        weekly = 4;
+        monthly = 6;
+      };
+      dateFormat = "+%Y-%m-%d";
+      archiveBaseName = "backup";
+    }) backupUsers;
+
+    # Without network (or outside reach of the Storage Box) the job is
+    # skipped, not failed; the timer tries again the next day.
+    systemd.services = lib.mapAttrs' (name: _: lib.nameValuePair "borgbackup-job-home-${name}" {
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" ];
+      serviceConfig.ExecCondition = pkgs.writeShellScript "backup-reachable" ''
+        host=$(${pkgs.openssh}/bin/ssh -G backup | ${pkgs.gawk}/bin/awk '$1 == "hostname" { print $2 }')
+        ${pkgs.coreutils}/bin/timeout 15 ${pkgs.bash}/bin/bash -c "exec 3<>/dev/tcp/$host/23"
+      '';
+    }) backupUsers;
+
+    sops.secrets."borg-passphrase".mode = "0400";
+
+    base.backupMail.enable = false;
+  })
 
   (lib.mkIf cfg.guest.enable (let
     cleanup = pkgs.writeShellScript "gast-cleanup" ''

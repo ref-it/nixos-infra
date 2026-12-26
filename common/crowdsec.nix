@@ -76,7 +76,18 @@ in
               cidr = cfg.whitelist;
             };
           }
-        ];
+        ] ++ lib.optional config.services.nextcloud.enable {
+          # A client's first sync looks like a crawler. Nextcloud answers
+          # wrong credentials with 401, so only successful requests count.
+          name = "stura/whitelist-nextcloud-clients";
+          description = "Authenticated Nextcloud client requests";
+          whitelist = {
+            reason = "authenticated nextcloud client";
+            expression = [
+              "evt.Meta.service == 'http' && evt.Parsed.remote_user not in ['', '-'] && evt.Meta.http_status matches '^[23]' && (evt.Meta.http_path startsWith '/remote.php/' || evt.Meta.http_path startsWith '/ocs/')"
+            ];
+          };
+        };
       };
 
       # nginx' logs are readable by its group only. Setting this replaces the

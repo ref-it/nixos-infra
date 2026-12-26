@@ -76,6 +76,15 @@ in
       '';
     };
 
+    sshAllowedNetworks = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ "141.24.0.0/16" "2001:638:904::/48" "10.170.20.0/24" ];
+      description = ''
+        Networks (CIDR) SSH is reachable from: the university's (TU Ilmenau)
+        and the StuRa servers'. Laptops are used in other networks as well.
+      '';
+    };
+
     guest = {
       enable = lib.mkEnableOption ''
         the guest account "gast" for public PCs: logged in automatically,
@@ -154,6 +163,35 @@ in
     # GC anyway (nix.extraOptions in common/).
     nix.gc.options = lib.mkForce "--delete-older-than 7d";
     boot.loader.systemd-boot.configurationLimit = lib.mkDefault 5;
+    zramSwap.enable = true;
+    # Only admins may use the Nix daemon: whatever a guest fetched would stay
+    # in the store.
+    nix.settings.allowed-users = [ "@wheel" ];
+
+    services.openssh.openFirewall = false;
+    networking.firewall.extraInputRules = let
+      v4 = lib.filter (n: !lib.hasInfix ":" n) cfg.sshAllowedNetworks;
+      v6 = lib.filter (lib.hasInfix ":") cfg.sshAllowedNetworks;
+      ports = lib.concatMapStringsSep ", " toString config.services.openssh.ports;
+    in lib.optionalString (v4 != [ ]) ''
+      ip saddr { ${lib.concatStringsSep ", " v4} } tcp dport { ${ports} } accept
+    '' + lib.optionalString (v6 != [ ]) ''
+      ip6 saddr { ${lib.concatStringsSep ", " v6} } tcp dport { ${ports} } accept
+    '';
+
+    # Activating an update in a running GNOME session can crash apps: take it
+    # on the next boot.
+    system.autoUpgrade.operation = "boot";
+
+    # Boot menu only while holding a key (space)
+    boot.loader.timeout = 0;
+    # GPU firmware (amdgpu needs it for Ryzen graphics), Wi-Fi/Bluetooth
+    # firmware; the hardware-configuration.nix then also enables the CPU
+    # microcode updates of the right vendor.
+    hardware.enableRedistributableFirmware = true;
+    # Intel only; on AMD Ryzen amd-pstate with power-profiles-daemon (GNOME)
+    # does the job.
+    services.thermald.enable = config.hardware.cpu.intel.updateMicrocode;
 
     boot.plymouth = {
       enable = true;
@@ -205,10 +243,22 @@ in
         URL = "https://hub.stura-ilmenau.de/p/1";
         StartPage = "homepage";
       };
-      policies.Preferences."browser.tabs.closeWindowWithLastTab" = {
-        Value = false;
-        Status = "default";
+      policies.Preferences = {
+        "browser.tabs.closeWindowWithLastTab" = {
+          Value = false;
+          Status = "default";
+        };
+        "browser.contentblocking.category" = {
+          Value = "strict";
+          Status = "default";
+        };
       };
+      # Passwords belong in KeePassXC
+      policies.PasswordManagerEnabled = false;
+      policies.OfferToSaveLogins = false;
+      policies.HttpsOnlyMode = "force_enabled";
+      policies.DisableTelemetry = true;
+      policies.DisableFirefoxStudies = true;
     };
     # VLC brings its codecs (ffmpeg, libdvdcss, libbluray, ...); GNOME's
     # players have gst-libav and the good/bad/ugly plugins already.
@@ -403,6 +453,8 @@ in
     services.printing = {
       enable = true;
       drivers = [ kyodialog ];
+      # The printers are fixed (ensurePrinters), no auto-added network queues
+      browsed.enable = false;
     };
     hardware.printers.ensurePrinters = lib.mapAttrsToList (name: printer: {
       inherit name;
@@ -555,16 +607,21 @@ in
           disable-user-switching = true;
           user-administration-disabled = true;
         };
-        "org/gnome/settings-daemon/plugins/power".sleep-inactive-ac-type = "nothing";
+        # Log out an idle guest (GNOME warns before), never suspend
+        "org/gnome/settings-daemon/plugins/power" = {
+          sleep-inactive-ac-type = "logout";
+          sleep-inactive-ac-timeout = lib.gvariant.mkInt32 1200;
+        };
       };
       locks = [
         "/org/gnome/desktop/lockdown/disable-user-switching"
         "/org/gnome/desktop/lockdown/user-administration-disabled"
         "/org/gnome/settings-daemon/plugins/power/sleep-inactive-ac-type"
+        "/org/gnome/settings-daemon/plugins/power/sleep-inactive-ac-timeout"
       ];
     }];
 
-    services.journald.storage = "volatile";
+    services.journald.settings.Journal.Storage = "volatile";
     services.printing.extraConf = ''
       PreserveJobHistory No
     '';

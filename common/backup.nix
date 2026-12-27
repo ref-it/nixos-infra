@@ -63,6 +63,15 @@ let
 in
 {
   options.base.backupMail = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Mails about failed and overdue backup jobs. Off on laptops: they are
+        often switched off for days and shouldn't hold the SMTP password.
+      '';
+    };
+
     to = lib.mkOption {
       type = lib.types.str;
       default = "it@stura-ilmenau.de";
@@ -80,7 +89,7 @@ in
     };
   };
 
-  config = lib.mkIf (jobs != {}) {
+  config = lib.mkIf (jobs != {}) (lib.mkMerge [ {
     # Included by the system ssh_config, so it must be readable by every
     # user running ssh. Contains no credentials.
     sops.secrets."borg-ssh-config".mode = "0444";
@@ -114,7 +123,25 @@ in
           fi
         '';
       };
+    } // lib.mapAttrs' (name: job: lib.nameValuePair "borgbackup-job-${name}" {
+      requires = [ "borg-ssh-key.service" ];
+      # Waits for a dump that is still running when the job starts.
+      after = [ "borg-ssh-key.service" ] ++ map (db: "postgresqlBackup-${db}.service") (jobDumps job);
+      serviceConfig = {
+        ExecStartPre = lib.optional (jobDumps job != []) (checkDumps name (jobDumps job));
+        # "+": outside the job's ProtectSystem=strict sandbox.
+        ExecStartPost = "+${pkgs.coreutils}/bin/touch ${statusDir}/${name}";
+      };
+    }) jobs;
 
+    # "f" creates a fresh stamp only if missing, so a newly added job gets a
+    # day of grace before the stale check complains.
+    systemd.tmpfiles.rules = [ "d ${statusDir} 0755 root root -" ]
+      ++ map (name: "f ${statusDir}/${name} 0644 root root -") (lib.attrNames jobs);
+  }
+
+  (lib.mkIf mailCfg.enable {
+    systemd.services = {
       "backup-failure-mail@" = {
         description = "Mail about failed backup unit %i";
         serviceConfig.Type = "oneshot";
@@ -141,16 +168,8 @@ in
           fi
         '';
       };
-    } // lib.mapAttrs' (name: job: lib.nameValuePair "borgbackup-job-${name}" {
-      requires = [ "borg-ssh-key.service" ];
-      # Waits for a dump that is still running when the job starts.
-      after = [ "borg-ssh-key.service" ] ++ map (db: "postgresqlBackup-${db}.service") (jobDumps job);
+    } // lib.mapAttrs' (name: _: lib.nameValuePair "borgbackup-job-${name}" {
       onFailure = [ "backup-failure-mail@%n.service" ];
-      serviceConfig = {
-        ExecStartPre = lib.optional (jobDumps job != []) (checkDumps name (jobDumps job));
-        # "+": outside the job's ProtectSystem=strict sandbox.
-        ExecStartPost = "+${pkgs.coreutils}/bin/touch ${statusDir}/${name}";
-      };
     }) jobs // lib.optionalAttrs (pgBackup.enable && !pgBackup.backupAll) (lib.listToAttrs (map (db:
       lib.nameValuePair "postgresqlBackup-${db}" {
         onFailure = [ "backup-failure-mail@%n.service" ];
@@ -163,11 +182,6 @@ in
         Persistent = true;
       };
     };
-
-    # "f" creates a fresh stamp only if missing, so a newly added job gets a
-    # day of grace before the stale check complains.
-    systemd.tmpfiles.rules = [ "d ${statusDir} 0755 root root -" ]
-      ++ map (name: "f ${statusDir}/${name} 0644 root root -") (lib.attrNames jobs);
 
     sops.secrets."backup-mail-password".mode = "0400";
 
@@ -185,5 +199,6 @@ in
         passwordeval = "cat ${config.sops.secrets."backup-mail-password".path}";
       };
     };
-  };
+  })
+  ]);
 }

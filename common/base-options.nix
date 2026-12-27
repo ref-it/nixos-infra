@@ -3,14 +3,14 @@
 {
   options.base = {
     role = lib.mkOption {
-      type = lib.types.enum [ "server" "laptop" "desktop" ];
+      type = lib.types.enum [ "server" "client" ];
       default = "server";
       description = ''
         What the host is. Servers (VMs in the data centre) get a static
         network, nightly upgrades with reboot and are deployed via SSH to
-        primaryIP. Laptops and desktops (e.g. public PCs) can always be
-        deployed locally (colmena apply-local), via SSH too if primaryIP is
-        set, and upgrade without rebooting; see profiles/desktop-gnome.
+        primaryIP. Clients (laptops and PCs) can always be deployed locally
+        (colmena apply-local), via SSH too if primaryIP is set, and upgrade
+        without rebooting; see profiles/desktop-gnome.
       '';
     };
 

@@ -398,79 +398,101 @@ in
     # adds DejaVu, Liberation, FreeFont, Noto Emoji etc.
     fonts.enableDefaultPackages = true;
     fonts.packages = with pkgs; [
-      carlito
+      adwaita-fonts
+      aileron
+      alegreya
+      alegreya-sans
+      andika
+      atkinson-hyperlegible-next
+      b612
+      barlow
+      bricolage-grotesque
+      cabin
       caladea
-      liberation_ttf
-      liberation-sans-narrow
+      cantarell-fonts
+      carlito
+      cascadia-code
+      comic-neue
+      cormorant
+      courier-prime
+      crimson-pro
+      dm-sans
+      eb-garamond
+      figtree
+      fira-code
+      fira-mono
+      fira-sans
+      font-awesome
+      fraunces
       gelasio
-      tex-gyre.adventor
-      tex-gyre.pagella
-      tex-gyre.termes
-      tex-gyre.heros
-      tex-gyre.cursor
-      tex-gyre.bonum
-      tex-gyre.schola
+      gentium
+      hack-font
+      hanken-grotesk
+      ibm-plex
+      inconsolata
+      inter
+      jetbrains-mono
+      junicode
+      karla
+      lato
+      league-of-moveable-type
+      lexend
+      liberation-sans-narrow
+      liberation_ttf
+      libertine
+      libertinus
+      libre-baskerville
+      libre-franklin
+      lora
+      material-symbols
+      merriweather
+      merriweather-sans
+      montserrat
       noto-fonts
       noto-fonts-cjk-sans
       noto-fonts-color-emoji
-      paratype-pt-sans
-      source-sans-pro
-      source-serif-pro
-      merriweather
-      adwaita-fonts
-      inter
-      source-sans
-      ibm-plex
-      fira-sans
-      roboto
-      open-sans
-      lato
-      montserrat
-      raleway
-      work-sans
       nunito
-      poppins
-      dm-sans
-      public-sans
-      overpass
-      barlow
-      ubuntu-sans
-      alegreya-sans
-      aileron
+      nunito-sans
+      open-dyslexic
+      open-sans
       oswald
-      source-serif
+      overpass
+      oxygenfonts
+      paratype-pt-mono
+      paratype-pt-sans
+      paratype-pt-serif
+      plus-jakarta-sans
+      poppins
+      public-sans
+      quicksand
+      raleway
+      redhat-official-fonts
+      roboto
+      roboto-mono
       roboto-serif
       roboto-slab
-      lora
-      crimson-pro
-      eb-garamond
-      cormorant
-      vollkorn
-      spectral
-      alegreya
-      libertinus
-      gentium
-      junicode
-      paratype-pt-serif
-      atkinson-hyperlegible-next
-      lexend
-      andika
-      b612
-      comic-neue
-      league-of-moveable-type
       route159
+      rubik
       source-code-pro
-      fira-code
-      fira-mono
-      jetbrains-mono
-      cascadia-code
-      hack-font
-      roboto-mono
-      ubuntu-sans-mono
-      paratype-pt-mono
-      courier-prime
+      source-sans
+      source-sans-pro
+      source-serif
+      source-serif-pro
+      spectral
       stix-two
+      tex-gyre.adventor
+      tex-gyre.bonum
+      tex-gyre.cursor
+      tex-gyre.heros
+      tex-gyre.pagella
+      tex-gyre.schola
+      tex-gyre.termes
+      ubuntu-sans
+      ubuntu-sans-mono
+      vollkorn
+      work-sans
       xits-math
+      zilla-slab
     ];
 
     programs.dconf.profiles.user.databases = [ commonDconf ];

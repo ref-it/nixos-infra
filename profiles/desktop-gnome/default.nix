@@ -5,8 +5,8 @@
 # Defaults for all users are set via dconf
 # (programs.dconf.profiles), keys listed in `locks` can't be changed by users.
 #
-# Guest account: guest.enable logs in the account "gast" (no password)
-# automatically, after boot and again after every logout. Nothing a guest
+# Guest account: guest.enable adds the account "gast" (no password) to the
+# login screen; clicking it logs in without a prompt. Nothing a guest
 # does may outlast the session, so at logout (and at boot) gast-cleanup
 #   - empties its home (a tmpfs) and removes its files in /tmp, /var/tmp and
 #     /dev/shm, after its leftover processes were killed (logind),
@@ -16,7 +16,8 @@
 # connections (incl. Wi-Fi passwords), time zone, locale, hostname, printer
 # administration, colour profiles, firmware. Bluetooth is off (pairings are
 # system-wide), the journal is kept in RAM only, CUPS keeps no job history.
-# The screen lock is off then (the guest couldn't unlock it).
+# For the guest only: no screen lock (its empty password would unlock it),
+# no user switching, logout after 20 minutes idle.
 #
 # Printing: Kyocera printers with Kyocera's driver (pkgs/cups-kyodialog) for
 # job accounting. The cost centre (Kostenstelle, the same on every laptop) is
@@ -56,6 +57,64 @@ let
     uid = 2000;
     home = "/home/gast";
   };
+
+  # dconf settings for every account (the guest gets them too).
+  commonDconf = {
+    settings = {
+      "org/gnome/desktop/input-sources".sources = [
+        (lib.gvariant.mkTuple [ "xkb" "de" ])
+      ];
+      "org/gnome/desktop/interface".clock-format = "24h";
+      # Updates come from this repo (system.autoUpgrade), not GNOME Software.
+      "org/gnome/software" = {
+        download-updates = false;
+        allow-updates = false;
+      };
+      "org/gnome/desktop/background" = {
+        picture-uri = "file://${./wallpaper.png}";
+        picture-uri-dark = "file://${./wallpaper.png}";
+        picture-options = "zoom";
+        primary-color = "#1f1f22";
+      };
+      "org/gnome/desktop/screensaver" = {
+        lock-enabled = true;
+        picture-uri = "file://${./wallpaper.png}";
+        picture-options = "zoom";
+        primary-color = "#1f1f22";
+      };
+      "org/gnome/shell" = {
+        favorite-apps = [
+          "org.gnome.Nautilus.desktop"
+          "firefox.desktop"
+          "thunderbird.desktop"
+          "startcenter.desktop"
+          "texstudio.desktop"
+          "org.keepassxc.KeePassXC.desktop"
+          "element-desktop.desktop"
+          "org.telegram.desktop.desktop"
+          "signal.desktop"
+        ];
+        disable-user-extensions = true;
+      };
+      "org/gnome/desktop/media-handling".autorun-never = true;
+      "org/gnome/system/location".enabled = false;
+    };
+    locks = [
+      "/org/gnome/software/download-updates"
+      "/org/gnome/software/allow-updates"
+      "/org/gnome/desktop/screensaver/lock-enabled"
+      "/org/gnome/desktop/background/picture-uri"
+      "/org/gnome/desktop/background/picture-uri-dark"
+      "/org/gnome/desktop/background/picture-options"
+      "/org/gnome/desktop/background/primary-color"
+      "/org/gnome/desktop/screensaver/picture-uri"
+      "/org/gnome/desktop/screensaver/picture-options"
+      "/org/gnome/desktop/screensaver/primary-color"
+      "/org/gnome/shell/disable-user-extensions"
+      "/org/gnome/desktop/media-handling/autorun-never"
+      "/org/gnome/system/location/enabled"
+    ];
+  };
 in
 {
   options.profiles.desktop-gnome = {
@@ -93,22 +152,41 @@ in
       '';
     };
 
+    uniStaticIPv4 = lib.mkOption {
+      type = lib.types.nullOr (lib.types.submodule {
+        options = {
+          address = lib.mkOption {
+            type = lib.types.str;
+            example = "141.24.208.51/24";
+            description = "The registered address, with prefix length.";
+          };
+          gateway = lib.mkOption {
+            type = lib.types.str;
+            example = "141.24.208.1";
+            description = "Gateway of that subnet.";
+          };
+          nameservers = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ "141.24.40.3" "141.24.40.4" ];
+            description = "DNS servers.";
+          };
+        };
+      });
+      default = null;
+      description = ''
+        Fixed address registered for this PC in the university network, so
+        it needs no personal network login. Set on every wired connection,
+        so only for PCs that stay where they are. Also used as
+        base.primaryIP.
+      '';
+    };
+
     guest = {
       enable = lib.mkEnableOption ''
-        the guest account "gast" for public PCs: logged in automatically,
-        its home is emptied at every logout. Guests can print, on the shared
-        cost centre
+        the guest account "gast" for public PCs: shown on the login screen,
+        no password, its home is emptied at every logout. Guests can print,
+        on the shared cost centre
       '';
-
-      autoLoginDelay = lib.mkOption {
-        type = lib.types.ints.unsigned;
-        default = 15;
-        description = ''
-          Seconds the login screen waits before logging in the guest, after
-          boot and after every logout; meanwhile someone else can log in.
-          0 logs in immediately, but only once after boot.
-        '';
-      };
     };
 
     kyoceraPrinters = lib.mkOption {
@@ -320,149 +398,105 @@ in
     # adds DejaVu, Liberation, FreeFont, Noto Emoji etc.
     fonts.enableDefaultPackages = true;
     fonts.packages = with pkgs; [
-      # Metric-compatible with Microsoft/Adobe fonts, so documents keep their
-      # layout: Calibri, Cambria (Carlito, Caladea); Arial, Times, Courier
-      # (Liberation); Palatino, Times, Helvetica, Courier, Bookman,
-      # Century Schoolbook (TeX Gyre)
-      carlito
+      adwaita-fonts
+      aileron
+      alegreya
+      alegreya-sans
+      andika
+      atkinson-hyperlegible-next
+      b612
+      barlow
+      bricolage-grotesque
+      cabin
       caladea
+      cantarell-fonts
+      carlito
+      cascadia-code
+      comic-neue
+      cormorant
+      courier-prime
+      crimson-pro
+      dm-sans
+      eb-garamond
+      figtree
+      fira-code
+      fira-mono
+      fira-sans
+      font-awesome
+      fraunces
+      gelasio
+      gentium
+      hack-font
+      hanken-grotesk
+      ibm-plex
+      inconsolata
+      inter
+      jetbrains-mono
+      junicode
+      karla
+      lato
+      league-of-moveable-type
+      lexend
+      liberation-sans-narrow
       liberation_ttf
-      liberation-sans-narrow # Arial Narrow
-      gelasio # Georgia
-      tex-gyre.adventor # close to Century Gothic
-      tex-gyre.pagella
-      tex-gyre.termes
-      tex-gyre.heros
-      tex-gyre.cursor
-      tex-gyre.bonum
-      tex-gyre.schola
-      # Wide script coverage
+      libertine
+      libertinus
+      libre-baskerville
+      libre-franklin
+      lora
+      material-symbols
+      merriweather
+      merriweather-sans
+      montserrat
       noto-fonts
       noto-fonts-cjk-sans
       noto-fonts-color-emoji
-      # Most used here: PT Sans, Source Sans Pro, Merriweather, Adwaita Sans.
-      # Source Sans 3 renamed the family, documents asking for
-      # "Source Sans Pro" need the older package (same for Serif).
-      paratype-pt-sans
-      source-sans-pro
-      source-serif-pro
-      merriweather
-      adwaita-fonts
-      # Sans serif
-      inter
-      source-sans
-      ibm-plex
-      fira-sans
-      roboto
-      open-sans
-      lato
-      montserrat
-      raleway
-      work-sans
       nunito
-      poppins
-      dm-sans
-      public-sans
-      overpass
-      barlow
-      ubuntu-sans
-      alegreya-sans
-      aileron
+      nunito-sans
+      open-dyslexic
+      open-sans
       oswald
-      # Serif
-      source-serif
+      overpass
+      oxygenfonts
+      paratype-pt-mono
+      paratype-pt-sans
+      paratype-pt-serif
+      plus-jakarta-sans
+      poppins
+      public-sans
+      quicksand
+      raleway
+      redhat-official-fonts
+      roboto
+      roboto-mono
       roboto-serif
       roboto-slab
-      lora
-      crimson-pro
-      eb-garamond
-      cormorant
-      vollkorn
-      spectral
-      alegreya
-      libertinus
-      gentium
-      junicode
-      paratype-pt-serif
-      # Readability and accessibility
-      atkinson-hyperlegible-next
-      lexend
-      andika
-      b612
-      comic-neue
-      # Display (posters, flyers)
-      league-of-moveable-type
-      # Monospace (code)
+      route159
+      rubik
       source-code-pro
-      fira-code
-      fira-mono
-      jetbrains-mono
-      cascadia-code
-      hack-font
-      roboto-mono
-      ubuntu-sans-mono
-      paratype-pt-mono
-      courier-prime
-      # Mathematics
+      source-sans
+      source-sans-pro
+      source-serif
+      source-serif-pro
+      spectral
       stix-two
+      tex-gyre.adventor
+      tex-gyre.bonum
+      tex-gyre.cursor
+      tex-gyre.heros
+      tex-gyre.pagella
+      tex-gyre.schola
+      tex-gyre.termes
+      ubuntu-sans
+      ubuntu-sans-mono
+      vollkorn
+      work-sans
       xits-math
+      zilla-slab
     ];
 
-    programs.dconf.profiles.user.databases = [{
-      settings = {
-        "org/gnome/desktop/input-sources".sources = [
-          (lib.gvariant.mkTuple [ "xkb" "de" ])
-        ];
-        "org/gnome/desktop/interface".clock-format = "24h";
-        # Updates come from this repo (system.autoUpgrade), not GNOME Software.
-        "org/gnome/software" = {
-          download-updates = false;
-          allow-updates = false;
-        };
-        "org/gnome/desktop/screensaver".lock-enabled = !cfg.guest.enable;
-        "org/gnome/desktop/background" = {
-          picture-uri = "file://${./wallpaper.png}";
-          picture-uri-dark = "file://${./wallpaper.png}";
-          picture-options = "zoom";
-          primary-color = "#1f1f22";
-        };
-        "org/gnome/desktop/screensaver" = {
-          picture-uri = "file://${./wallpaper.png}";
-          picture-options = "zoom";
-          primary-color = "#1f1f22";
-        };
-        "org/gnome/shell" = {
-          favorite-apps = [
-            "org.gnome.Nautilus.desktop"
-            "firefox.desktop"
-            "thunderbird.desktop"
-            "startcenter.desktop"
-            "org.keepassxc.KeePassXC.desktop"
-            "element-desktop.desktop"
-            "org.telegram.desktop.desktop"
-            "signal.desktop"
-          ];
-          disable-user-extensions = true;
-        };
-        "org/gnome/desktop/media-handling".autorun-never = true;
-        "org/gnome/system/location".enabled = false;
-      };
-      locks = [
-        "/org/gnome/software/download-updates"
-        "/org/gnome/software/allow-updates"
-        "/org/gnome/desktop/screensaver/lock-enabled"
-        "/org/gnome/desktop/background/picture-uri"
-        "/org/gnome/desktop/background/picture-uri-dark"
-        "/org/gnome/desktop/background/picture-options"
-        "/org/gnome/desktop/background/primary-color"
-        "/org/gnome/desktop/screensaver/picture-uri"
-        "/org/gnome/desktop/screensaver/picture-options"
-        "/org/gnome/desktop/screensaver/primary-color"
-        "/org/gnome/shell/disable-user-extensions"
-        "/org/gnome/desktop/media-handling/autorun-never"
-        "/org/gnome/system/location/enabled"
-      ];
-    }];
+    programs.dconf.profiles.user.databases = [ commonDconf ];
+
 
     services.printing = {
       enable = true;
@@ -524,6 +558,26 @@ in
       neededForUsers = true;
     }) cfg.localUsers;
   }
+
+  (lib.mkIf (cfg.uniStaticIPv4 != null) {
+    # A profile for every Ethernet device (no interface name). NetworkManager
+    # would otherwise create its own DHCP one first. IPv6 stays automatic.
+    networking.networkmanager.settings.main.no-auto-default = "*";
+    networking.networkmanager.ensureProfiles.profiles.uni-lan = {
+      connection = {
+        id = "Uni-Netz";
+        type = "ethernet";
+        autoconnect-priority = 100;
+      };
+      ipv4 = {
+        method = "manual";
+        address1 = "${cfg.uniStaticIPv4.address},${cfg.uniStaticIPv4.gateway}";
+        dns = lib.concatMapStrings (ns: "${ns};") cfg.uniStaticIPv4.nameservers;
+      };
+      ipv6.method = "auto";
+    };
+    base.primaryIP = lib.mkDefault (lib.head (lib.splitString "/" cfg.uniStaticIPv4.address));
+  })
 
   (lib.mkIf (backupUsers != { }) {
     services.borgbackup.jobs = lib.mapAttrs' (name: _: lib.nameValuePair "home-${name}" {
@@ -607,14 +661,8 @@ in
     };
     boot.tmp.useTmpfs = true;
 
-    services.displayManager.autoLogin = {
-      enable = true;
-      user = guest.name;
-    };
-    services.displayManager.gdm.autoLogin.delay = cfg.guest.autoLoginDelay;
-
     # Kill whatever the guest leaves running and stop its user manager right
-    # away, so the cleanup runs before the next automatic login.
+    # away, so the cleanup runs before the next guest logs in.
     services.logind.settings.Login = {
       KillUserProcesses = true;
       KillOnlyUsers = guest.name;
@@ -625,7 +673,7 @@ in
       overrideStrategy = "asDropin";
       serviceConfig.ExecStopPost = "+${cleanup}";
     };
-    # Also at boot (power cut, crash): before the guest is logged in.
+    # Also at boot (power cut, crash): before the login screen starts.
     systemd.services.gast-cleanup = {
       description = "Remove what the guest left behind";
       wantedBy = [ "multi-user.target" ];
@@ -659,8 +707,13 @@ in
       });
     '';
 
-    programs.dconf.profiles.user.databases = [{
+    # Only for the guest: dconf reads /run/dconf/user/<uid> before anything
+    # else, and the guest can't change it. Its profile is the one of all
+    # users plus this database; a lock in the later database wins.
+    programs.dconf.profiles.${guest.name}.databases = config.programs.dconf.profiles.user.databases ++ [ {
       settings = {
+        # An empty password would unlock it anyway.
+        "org/gnome/desktop/screensaver".lock-enabled = false;
         "org/gnome/desktop/lockdown" = {
           disable-user-switching = true;
           user-administration-disabled = true;
@@ -672,12 +725,15 @@ in
         };
       };
       locks = [
+        "/org/gnome/desktop/screensaver/lock-enabled"
         "/org/gnome/desktop/lockdown/disable-user-switching"
         "/org/gnome/desktop/lockdown/user-administration-disabled"
         "/org/gnome/settings-daemon/plugins/power/sleep-inactive-ac-type"
         "/org/gnome/settings-daemon/plugins/power/sleep-inactive-ac-timeout"
       ];
-    }];
+    } ];
+    systemd.tmpfiles.settings."10-dconf-guest"."/run/dconf/user/${toString guest.uid}"."L+".argument =
+      "/etc/dconf/profile/${guest.name}";
 
     services.journald.settings.Journal.Storage = "volatile";
     services.printing.extraConf = ''

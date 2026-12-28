@@ -1,0 +1,107 @@
+{ config, lib, pkgs, ... }:
+
+let
+  cfg = config.profiles.desktop-gnome;
+in
+{
+  config = lib.mkIf cfg.enable {
+    fonts.enableDefaultPackages = true;
+    fonts.packages = with pkgs; [
+      adwaita-fonts
+      aileron
+      alegreya
+      alegreya-sans
+      andika
+      atkinson-hyperlegible-next
+      b612
+      barlow
+      bricolage-grotesque
+      cabin
+      caladea
+      cantarell-fonts
+      carlito
+      cascadia-code
+      comic-neue
+      cormorant
+      courier-prime
+      crimson-pro
+      dm-sans
+      eb-garamond
+      figtree
+      fira-code
+      fira-mono
+      fira-sans
+      font-awesome
+      fraunces
+      gelasio
+      gentium
+      hack-font
+      hanken-grotesk
+      ibm-plex
+      inconsolata
+      inter
+      jetbrains-mono
+      junicode
+      karla
+      lato
+      league-of-moveable-type
+      lexend
+      liberation-sans-narrow
+      liberation_ttf
+      libertine
+      libertinus
+      libre-baskerville
+      libre-franklin
+      lora
+      material-symbols
+      merriweather
+      merriweather-sans
+      montserrat
+      noto-fonts
+      noto-fonts-cjk-sans
+      noto-fonts-color-emoji
+      nunito
+      nunito-sans
+      open-dyslexic
+      open-sans
+      oswald
+      overpass
+      oxygenfonts
+      paratype-pt-mono
+      paratype-pt-sans
+      paratype-pt-serif
+      plus-jakarta-sans
+      poppins
+      public-sans
+      quicksand
+      raleway
+      redhat-official-fonts
+      roboto
+      roboto-mono
+      roboto-serif
+      roboto-slab
+      route159
+      rubik
+      source-code-pro
+      source-sans
+      source-sans-pro
+      source-serif
+      source-serif-pro
+      spectral
+      stix-two
+      tex-gyre.adventor
+      tex-gyre.bonum
+      tex-gyre.cursor
+      tex-gyre.heros
+      tex-gyre.pagella
+      tex-gyre.schola
+      tex-gyre.termes
+      ubuntu-sans
+      ubuntu-sans-mono
+      vollkorn
+      work-sans
+      xits-math
+      zilla-slab
+    ];
+  };
+}

@@ -1,0 +1,383 @@
+====== Installation eines Laptops oder PCs (NixOS) ======
+
+Laptops und PCs werden wie die Server über das Repository [[https://github.com/ref-it/nixos-infra|ref-it/nixos-infra]] verwaltet (Profil ''profiles/desktop-gnome''). Installiert wird mit dem **offiziellen NixOS-Image**, die Konfiguration kommt danach aus dem Repository.
+
+Laptops und PCs werden gleich behandelt (''base.role = "client"''). Jeder Rechner hat eine oder beide dieser Kontenarten:
+  * **Einzelkonten** (''localUsers''): lokale Konten, z. B. für den Konsul. Keine LDAP-Anmeldung. Für jedes Konto lässt sich ein nächtliches Backup auf die Storage Box einschalten.
+  * **Gastzugang** (''guest.enable''): Auf dem Anmeldebildschirm steht „Gast“; ein Klick darauf meldet ohne Passwort an. Beim Abmelden und nach 20 Minuten Inaktivität wird alles zurückgesetzt.
+
+Drucken (Kyocera mit Kostenstelle), Programme, Schriften, Firefox-Einstellungen und Updates kommen automatisch aus dem Profil.
+
+===== Überblick =====
+
+  - Vorbereitung: USB-Stick, BIOS
+  - Am neuen Rechner: Partitionieren, Hardware erkennen, SSH-Schlüssel erzeugen
+  - Am eigenen Rechner: Host im Repository anlegen, Schlüssel in sops eintragen, pushen
+  - Am neuen Rechner: ''nixos-install'' aus dem Repository
+  - Nach dem ersten Start: prüfen, Branch nach ''main'' mergen
+
+Dauer: etwa 1 Stunde, das meiste davon Download.
+
+===== Voraussetzungen =====
+
+  * Ein eigener Rechner mit Nix, ein Klon des Repositorys und ein age-Schlüssel, der in ''.sops.yaml'' als Admin eingetragen ist (siehe Server-Anleitung).
+  * Schreibrechte auf ''ref-it/nixos-infra''.
+  * Ein USB-Stick (mind. 2 GB).
+  * Netzwerk für den neuen Rechner: am besten LAN-Kabel, WLAN geht auch.
+  * Mindestens 120 GB SSD (das System braucht ca. 25 GB, bei Updates kurzzeitig das Doppelte).
+
+===== 1. USB-Stick und BIOS =====
+
+  - Das **Minimal-ISO** von [[https://nixos.org/download/#nixos-iso]] herunterladen (64-bit Intel/AMD).
+  - Auf den Stick schreiben (unter Linux, ''/dev/sdX'' ist der Stick, **nicht** die eigene Festplatte!):<code bash>
+sudo dd if=nixos-minimal-*.iso of=/dev/sdX bs=4M status=progress conv=fsync
+</code>Unter Windows geht z. B. [[https://etcher.balena.io/|balenaEtcher]].
+  - Im BIOS/UEFI des neuen Rechners:
+    * Boot-Modus **UEFI** (kein Legacy/CSM),
+    * **Secure Boot aus** (das NixOS-Image ist nicht signiert),
+    * vom USB-Stick starten.
+
+===== 2. Am neuen Rechner: Netzwerk und Festplatte =====
+
+Nach dem Start erscheint eine Kommandozeile als Nutzer ''nixos''. Alles Weitere als root:
+
+<code bash>
+sudo -i
+</code>
+
+==== Netzwerk ====
+
+Mit LAN-Kabel geht es automatisch. Für WLAN:
+
+<code bash>
+nmtui
+</code>
+
+„Verbindung aktivieren“ wählen, WLAN auswählen, Passwort eingeben. Prüfen:
+
+<code bash>
+ping -c 3 nixos.org
+</code>
+
+==== Festplatte partitionieren ====
+
+**Achtung:** Dabei wird die gesamte Festplatte gelöscht.
+
+Festplatte finden (meist ''/dev/nvme0n1'', bei SATA-SSDs ''/dev/sda''):
+
+<code bash>
+lsblk
+</code>
+
+Im Folgenden ''/dev/nvme0n1'' durch die richtige Festplatte ersetzen. Bei ''/dev/sda'' heißen die Partitionen ''/dev/sda1'' und ''/dev/sda2'' statt ''/dev/nvme0n1p1'' und ''/dev/nvme0n1p2''.
+
+<code bash>
+DISK=/dev/nvme0n1
+
+parted $DISK -- mklabel gpt
+parted $DISK -- mkpart ESP fat32 1MiB 1GiB
+parted $DISK -- set 1 esp on
+parted $DISK -- mkpart root ext4 1GiB 100%
+
+mkfs.fat -F 32 -n boot ${DISK}p1
+mkfs.ext4 -L nixos ${DISK}p2
+
+mount /dev/disk/by-label/nixos /mnt
+mkdir -p /mnt/boot
+mount -o umask=077 /dev/disk/by-label/boot /mnt/boot
+</code>
+
+Eine Swap-Partition ist nicht nötig, das System nutzt komprimierten Arbeitsspeicher (zram).
+
+==== Hardware erkennen ====
+
+<code bash>
+nixos-generate-config --root /mnt
+</code>
+
+Das erzeugt ''/mnt/etc/nixos/hardware-configuration.nix'' (Treiber, Dateisysteme, CPU-Hersteller). Die ebenfalls erzeugte ''configuration.nix'' wird nicht verwendet, nur die Zeile mit ''system.stateVersion'' daraus brauchen wir gleich:
+
+<code bash>
+grep stateVersion /mnt/etc/nixos/configuration.nix
+</code>
+
+==== SSH-Schlüssel des Rechners erzeugen ====
+
+Aus diesem Schlüssel wird der age-Schlüssel abgeleitet, mit dem der Rechner seine Secrets (Kostenstelle, Passwörter) entschlüsselt. Er muss deshalb **vor** der Installation existieren.
+
+<code bash>
+mkdir -p /mnt/etc/ssh
+ssh-keygen -t ed25519 -N "" -C "" -f /mnt/etc/ssh/ssh_host_ed25519_key
+nix-shell -p ssh-to-age --run 'ssh-to-age < /mnt/etc/ssh/ssh_host_ed25519_key.pub'
+</code>
+
+Die Ausgabe (''age1...'') notieren.
+
+==== Dateien zum eigenen Rechner holen ====
+
+Am einfachsten per SSH: Auf dem neuen Rechner ein vorübergehendes Passwort für den Nutzer ''nixos'' setzen und die IP-Adresse anzeigen:
+
+<code bash>
+passwd nixos
+ip -brief address
+</code>
+
+Am eigenen Rechner (im Repository):
+
+<code bash>
+mkdir -p hosts/desktop/<name>
+scp nixos@<IP>:/mnt/etc/nixos/hardware-configuration.nix hosts/desktop/<name>/
+</code>
+
+''<name>'' ist der Rechnername (klein, ohne Leerzeichen, z. B. ''luchs'').
+
+===== 3. Am eigenen Rechner: Host im Repository anlegen =====
+
+Im Repository einen neuen Branch anlegen und die Entwicklungsumgebung starten:
+
+<code bash>
+git switch -c add-<name>
+nix develop
+</code>
+
+==== hosts/desktop/<name>/default.nix ====
+
+<code nix>
+{ config, lib, pkgs, ... }:
+
+{
+  imports = [
+    ./hardware-configuration.nix
+  ];
+
+  config = {
+    system.stateVersion = "26.11"; # Wert aus der configuration.nix von oben
+    networking.hostName = "<name>";
+    base.role = "client";
+
+    boot.loader.systemd-boot.enable = true;
+    boot.loader.efi.canTouchEfiVariables = true;
+
+    # Nur bei Einzelkonten (eigene secrets.yaml, siehe unten):
+    sops.defaultSopsFile = ./secrets.yaml;
+
+    profiles.desktop-gnome = {
+      enable = true;
+
+      # Einzelkonten, beliebig viele; backup = true: nächtliches Backup
+      localUsers.konsul = {
+        description = "Konsul";
+        backup = true;
+      };
+
+      # Gastzugang
+      guest.enable = true;
+
+      # Nur PCs mit fester, registrierter Adresse im Uni-Netz
+      uniStaticIPv4 = {
+        address = "141.24.208.51/24";
+        gateway = "141.24.208.1";
+        # macAddressFromSecret = true;  # nur wenn nicht die eigene MAC registriert ist
+      };
+    };
+  };
+}
+</code>
+
+Nicht Benötigtes weglassen. Ein Rechner nur mit Gastzugang hat keine ''localUsers'', keine eigene ''secrets.yaml'' und damit auch keine Zeile ''sops.defaultSopsFile''.
+
+''uniStaticIPv4'' nur für PCs, die im Uni-Netz eine feste Adresse haben, damit sich dort niemand mit eigenen Zugangsdaten am Netz anmelden muss. Adresse, Präfixlänge und Gateway kommen vom Uni-Rechenzentrum; die Werte oben sind nur ein Beispiel. Die Adresse gilt für jeden LAN-Anschluss des Rechners, also nicht für Laptops, die auch woanders am Kabel hängen. WLAN und IPv6 bleiben automatisch. Diese Verbindung ist für feste Nutzer: Solange ein Gast angemeldet ist, ist sie getrennt, und er braucht eigene Zugangsdaten. Ohne ''uniStaticIPv4'' (z. B. im FeM-Netz) bezieht der Rechner seine Adresse automatisch, auch für Gäste.
+
+Die Uni registriert die Adresse zu einer MAC-Adresse. Normalerweise ist das die der eingebauten Netzwerkkarte; sie steht bei ''link/ether'' in der Ausgabe von ''ip link'' (Schnittstelle, die mit ''e'' beginnt, z. B. ''enp3s0''). Ist dagegen eine andere MAC-Adresse registriert, etwa die eines ausgetauschten Vorgänger-PCs, kann der Rechner sie übernehmen: ''macAddressFromSecret = true;'' setzen und die Adresse als Secret ''uni-mac-address'' in die ''secrets.yaml'' des Rechners eintragen (''uni-mac-address: "00:1a:2b:3c:4d:5e"''). Sie gehört nicht offen ins Repository, weil sie zusammen mit der IP-Adresse Zugang zum Uni-Netz gibt. Der Rechner braucht dafür, wie bei Einzelkonten, ''sops.defaultSopsFile'' und eine eigene Regel in ''.sops.yaml''. Neu registriert werden muss dann nichts, der alte Rechner darf aber nicht mehr am Netz hängen. Mit fester Adresse lässt sich der Rechner auch per ''colmena apply --on <name>'' aktualisieren (nur aus dem Uni-Netz).
+
+==== hive.nix ====
+
+Unter „Hosts (Desktop)“ eintragen:
+
+<code nix>
+  <name> = ./hosts/desktop/<name>;
+</code>
+
+==== .sops.yaml ====
+
+Den age-Schlüssel von oben oben bei den ''keys'' eintragen:
+
+<code yaml>
+  - &pc_<name> age1...
+</code>
+
+Bei der Regel für ''profiles/desktop-gnome/secrets.yaml$'' (Kostenstelle) unter ''age:'' ergänzen:
+
+<code yaml>
+        - *pc_<name>
+</code>
+
+Nur für **Rechner mit Einzelkonten** zusätzlich eine eigene Regel anlegen:
+
+<code yaml>
+  - path_regex: hosts/desktop/<name>/secrets.yaml$
+    key_groups:
+      - age:
+        - *pc_<name>
+        - *admin_schlagma
+        - *admin_marco
+        - *admin_malte
+        pgp:
+        - *admin_netali
+</code>
+
+Danach die Kostenstellen-Datei für den neuen Rechner neu verschlüsseln:
+
+<code bash>
+sops updatekeys profiles/desktop-gnome/secrets.yaml
+</code>
+
+==== Kostenstelle der Drucker ====
+
+Alle Rechner drucken auf dieselbe Kostenstelle. Sie steht verschlüsselt in ''profiles/desktop-gnome/secrets.yaml''. Gibt es die Datei schon, ist hier nichts zu tun (außer dem ''sops updatekeys'' oben).
+
+Beim **allerersten Rechner** die Datei anlegen (mit dem eigenen Admin-Schlüssel):
+
+<code bash>
+sops profiles/desktop-gnome/secrets.yaml
+</code>
+
+Im Editor nur diese Zeile eintragen und speichern:
+
+<code yaml>
+kyocera-kostenstelle: "12345678"
+</code>
+
+  * nur Ziffern, höchstens 8, ohne ''Custom.'' davor
+  * in Anführungszeichen, sonst gehen führende Nullen verloren
+  * nie im Klartext ins Repository, es ist öffentlich
+
+Der Rechner setzt die Nummer nach jedem Start von CUPS als Standard für alle Kyocera-Drucker, so trägt jeder Druckauftrag die Kostenstelle. Ist der Wert ungültig, setzt er nichts, und ''systemctl status kyocera-kostenstelle'' zeigt „expected up to 8 digits“.
+
+==== Passwort für Einzelkonten ====
+
+Für jedes Konto aus ''localUsers'' gehört ein Passwort-Hash in die ''secrets.yaml'' des Hosts. Den Hash erzeugen:
+
+<code bash>
+nix-shell -p mkpasswd --run 'mkpasswd -m yescrypt'
+</code>
+
+Datei anlegen:
+
+<code bash>
+sops hosts/desktop/<name>/secrets.yaml
+</code>
+
+Inhalt (Hash in einfachen Anführungszeichen):
+
+<code yaml>
+local-user-konsul: '$y$j9T$...'
+</code>
+
+Dieses Passwort gilt nur bei der ersten Installation. Danach ändert der Konsul es selbst (Einstellungen → Benutzer oder ''passwd''). Spätere Änderungen in sops wirken nicht mehr.
+
+==== Backup für Einzelkonten (optional) ====
+
+Für Konten mit ''backup = true'' sichert der Rechner das Home-Verzeichnis jeden Tag um 12:30 verschlüsselt (Borg) auf die Storage Box, je Konto in ein eigenes Repository ''home-<konto>''. Ist der Rechner zu der Zeit aus, läuft das Backup beim nächsten Start nach; ohne Netz wird es übersprungen. Aufbewahrt werden 7 tägliche, 4 wöchentliche und 6 monatliche Stände. Caches und Papierkorb werden nicht gesichert.
+
+  - In der Hetzner-Konsole für die Storage Box ein **Unterkonto** für den Rechner anlegen (SSH-Zugriff und externe Erreichbarkeit an). Benutzername und Passwort notieren.
+  - Eine Passphrase für die Verschlüsselung erzeugen:<code bash>
+openssl rand -base64 32
+</code>**Wichtig:** Die Passphrase zusätzlich im Passwortmanager des IT-Referats ablegen. Ohne sie ist das Backup nicht lesbar, auch nicht für uns.
+  - Beides in die ''secrets.yaml'' des Rechners eintragen (''sops hosts/desktop/<name>/secrets.yaml''):<code yaml>
+borg-passphrase: '<Passphrase>'
+borg-ssh-config: |
+  Host backup
+    HostName <box>.your-storagebox.de
+    User <box>-sub<N>
+</code>
+  - Nach dem ersten Start (Abschnitt 5) den SSH-Schlüssel des Rechners beim Unterkonto hinterlegen. Das fragt einmal nach dem Passwort des Unterkontos:<code bash>
+sudo ssh-copy-id -p 23 -s -i /var/lib/borg-ssh/id_ed25519.pub backup
+</code>
+  - Ein erstes Backup von Hand starten und prüfen:<code bash>
+sudo systemctl start borgbackup-job-home-konsul
+journalctl -u borgbackup-job-home-konsul -n 20
+</code>
+
+Anders als bei den Servern verschicken die Rechner keine Mails bei Fehlern (sie sind oft tagelang aus). Den Zustand zeigt ''systemctl status borgbackup-job-home-<konto>''.
+
+==== Prüfen und pushen ====
+
+Neue Dateien müssen für Nix in Git bekannt sein:
+
+<code bash>
+git add hive.nix .sops.yaml hosts/desktop/<name> profiles/desktop-gnome/secrets.yaml
+nix build .#nixosConfigurations.<name>.config.system.build.toplevel
+</code>
+
+Baut es ohne Fehler: committen und den Branch pushen.
+
+<code bash>
+git commit -m "Add <name>"
+git push -u origin add-<name>
+</code>
+
+===== 4. Am neuen Rechner: Installation =====
+
+<code bash>
+nixos-install --no-root-passwd --flake github:ref-it/nixos-infra/add-<name>#<name>
+</code>
+
+  * ''--no-root-passwd'': Es gibt kein root-Passwort. Admins melden sich per SSH-Schlüssel an (''common/users.nix'') und nutzen ''sudo''.
+  * Die Installation lädt mehrere GB (u. a. TeX Live) und dauert je nach Verbindung 15 bis 45 Minuten.
+  * Am Ende entschlüsselt der Rechner seine Secrets mit dem SSH-Schlüssel von oben. Eine Meldung zu sops bedeutet meist: Schlüssel nicht in ''.sops.yaml'' eingetragen oder ''sops updatekeys'' vergessen.
+
+Danach neu starten und den USB-Stick abziehen:
+
+<code bash>
+reboot
+</code>
+
+===== 5. Nach dem ersten Start =====
+
+Der Rechner startet mit dem StuRa-Startbildschirm und landet in der GNOME-Anmeldung (mit Gastzugang steht dort „Gast“).
+
+==== Prüfen ====
+
+Per SSH als Admin (nur aus dem Uni-Netz erreichbar):
+
+<code bash>
+ssh <admin>@<IP>
+lpstat -p                                   # Kyocera-Drucker vorhanden
+systemctl status kyocera-kostenstelle       # Kostenstelle gesetzt
+systemctl list-timers nixos-upgrade nix-gc  # Updates und Aufräumen geplant
+</code>
+
+Am Rechner selbst:
+  * Anmeldung mit jedem Einzelkonto bzw. Gast-Anmeldung,
+  * eine Testseite auf den Kyocera-Druckern drucken (A-Keller nur aus dem FeM-Netz, H 1521 nur aus dem Uni-Netz erreichbar),
+  * mit Gastzugang: eine Datei auf dem Desktop anlegen, abmelden; nach erneuter Anmeldung als Gast muss sie weg sein; mit ''uniStaticIPv4'' ist der Gast ohne eigene Anmeldung offline.
+
+==== Branch mergen ====
+
+Den Branch ''add-<name>'' per Pull Request nach ''main'' mergen. **Wichtig:** Die automatischen Updates holen die Konfiguration von ''main''. Solange der Rechner dort fehlt, schlagen sie fehl.
+
+===== Betrieb =====
+
+  * **Updates** laufen automatisch jede Nacht um 01:00 (bzw. beim nächsten Einschalten) aus ''main'' und werden beim nächsten Neustart aktiv. Nichts davon muss jemand anstoßen.
+  * **Aufräumen**: Alte Systemversionen (älter als 7 Tage) werden wöchentlich gelöscht.
+  * **Änderungen** an der Konfiguration also immer im Repository machen, nicht am Rechner.
+  * **Kostenstelle ändern**: ''sops profiles/desktop-gnome/secrets.yaml'', den Wert von ''kyocera-kostenstelle'' ändern (Regeln siehe [[#kostenstelle_der_drucker|Kostenstelle der Drucker]]), committen, mergen. Die Rechner übernehmen sie mit dem nächsten Update.
+  * **Rechner ausmustern**: Eintrag aus ''hive.nix'', den Ordner ''hosts/desktop/<name>'' und den Schlüssel aus ''.sops.yaml'' entfernen, dann ''sops updatekeys profiles/desktop-gnome/secrets.yaml''. Hatte er Backups: das Unterkonto der Storage Box erst löschen, wenn die Daten nicht mehr gebraucht werden.
+  * **Backup wiederherstellen** (als Admin auf dem Rechner):<code bash>
+sudo borg-job-home-konsul list                       # vorhandene Stände
+sudo mkdir -p /mnt/backup
+sudo borg-job-home-konsul mount ::backup-2026-12-24 /mnt/backup
+sudo cp -a /mnt/backup/home/konsul/Dokumente/Datei.odt /home/konsul/Dokumente/
+sudo borg-job-home-konsul umount /mnt/backup
+</code>Ist der Rechner selbst weg: von einem beliebigen Rechner mit ''borg'', der Passphrase und dem Unterkonto (Passwort-Login oder neuer Schlüssel) auf ''ssh://<box>-sub<N>@<box>.your-storagebox.de:23/./home-<konto>'' zugreifen.
+
+===== Probleme =====
+
+^ Problem ^ Lösung ^
+| USB-Stick startet nicht | Secure Boot aus? UEFI-Modus? Stick im Boot-Menü (meist F12, F8 oder Esc) auswählen. |
+| ''nixos-install'' meldet ''the key ... cannot be found'' | Ein Secret fehlt: Kostenstelle in ''profiles/desktop-gnome/secrets.yaml'' bzw. ''local-user-...'' in der ''secrets.yaml'' des Hosts. |
+| ''nixos-install'' meldet einen sops-Fehler beim Entschlüsseln | age-Schlüssel des Rechners fehlt in ''.sops.yaml'' oder ''sops updatekeys'' wurde nicht ausgeführt; danach erneut pushen und installieren. |
+| Kein Bild bzw. ruckelnde Grafik (AMD) | Prüfen, ob ''hardware-configuration.nix'' vom richtigen Rechner stammt; die Grafik-Firmware kommt aus dem Profil. |
+| Backup schlägt fehl mit ''Permission denied (publickey)'' | Schlüssel noch nicht beim Unterkonto hinterlegt: ''ssh-copy-id'' aus dem Backup-Abschnitt ausführen. |
+| Bootmenü mit älteren Versionen gewünscht | Beim Start die Leertaste gedrückt halten. |

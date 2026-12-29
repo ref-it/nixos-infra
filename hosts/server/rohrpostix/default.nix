@@ -18,26 +18,20 @@
     # Anubis for the vhosts defined directly here (httpProxy entries have
     # their own anubis option).
     base.anubis.virtualHosts."ep.stura-ilmenau.de" = { };
-    # Calendar (calendar.stura-ilmenau.de, httpProxy entry with anubis = true).
     base.anubis.virtualHosts."calendar.stura-ilmenau.de".allowPaths = [
-      # Calendar embedded in other sites: no challenge inside the iframe,
-      # where it depends on third-party cookies. Neither for what the embed
-      # page loads: its events (JSON feed, also public for other sites), the
-      # Vite build, the Livewire and Flux scripts, and the height script the
-      # embedding site includes. Strict, so that /build/assets/../ doesn't
-      # match.
+      # Embedded in other sites, where the challenge depends on third-party
+      # cookies. Strict, so that /build/assets/../ doesn't match.
       "^/embed/?([?].*)?$"
       "^/embed\\.js([?].*)?$"
       "^/events\\.json([?].*)?$"
       "^/build/assets/[A-Za-z0-9_-][A-Za-z0-9._-]*([?].*)?$"
       "^/livewire-[0-9a-f]{8}/livewire(\\.csp)?(\\.min)?\\.js([?].*)?$"
       "^/flux/flux(\\.min)?\\.js([?].*)?$"
-      # Monitors (kiosk browsers): the display page polls its data.json and
-      # only reloads on a new version, so once the Anubis cookie expired it
-      # would keep showing stale data. The token in the path is the secret.
-      # Their images and videos, group logos.
+      # Monitors would show stale data once the Anubis cookie expired.
       "^/display/[A-Za-z0-9]+(/data\\.json)?([?].*)?$"
       "^/storage/([A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*([?].*)?$"
+      # One-click unsubscribe, sent by the mail provider's server.
+      "^/newsletter/[A-Za-z0-9]{40}/unsubscribe$"
     ];
 
     systemd.network = {
@@ -80,10 +74,7 @@
     };
 
     services.nginx = {
-      # Calendar monitors: WebSocket (Laravel Reverb) behind /app/. Not one
-      # of the Anubis locations, Reverb checks the Origin itself. At most 20
-      # connections per client, like the upstream module (on idefix every
-      # connection comes from here).
+      # Calendar monitors (WebSocket)
       appendHttpConfig = ''
         limit_conn_zone $binary_remote_addr zone=calendar_websocket:10m;
       '';

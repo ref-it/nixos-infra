@@ -1,27 +1,5 @@
 { config, lib, ... }:
 
-# Group calendar (https://github.com/ref-it/calendar), via the NixOS module of
-# its flake (services.calendar). Events come from Nextcloud CalDAV calendars,
-# one per group, set up in the admin backend (/admin, OIDC login only).
-#
-# Secrets: sops secrets "calendar-oidc-client-id" and
-# "calendar-oidc-client-secret" (just the values).
-# The APP_KEY is generated on first start in /var/lib/calendar/app-key; never
-# delete it, it encrypts data.
-#
-# Manual sync: calendar-artisan calendar:sync [group]
-#
-# Monitors (/display/<token>, set up in the backend): slides with events,
-# DWD weather, canteen menus, images/videos and NINA warnings. The scheduler
-# fetches the data (monitors:weather, monitors:warnings, monitors:canteens).
-# Changes reach the monitors via WebSocket (Laravel Reverb, service
-# calendar-reverb, nginx forwards /app/ to it); its key and secret are
-# generated in /var/lib/calendar/reverb-{key,secret}. rohrpostix proxies /app/
-# with WebSocket upgrade and lets /display/ and /storage/ past Anubis.
-#
-# Backup: nightly database dump plus /var/lib/calendar (APP_KEY, Reverb keys,
-# uploaded logos and monitor media) to the borg repo "calendar" (see
-# common/backup.nix).
 
 let
   cfg = config.profiles.calendar;
@@ -65,7 +43,6 @@ in
       ip saddr ${ip} tcp dport 80 accept
     '') cfg.trustedProxies;
 
-    # Read by calendar-setup via LoadCredential, so it can stay root's.
     sops.secrets."calendar-oidc-client-secret" = {
       owner = "root";
       group = "root";
@@ -77,15 +54,20 @@ in
       group = "root";
       mode = "0400";
     };
-    # Appended to the .env, read via LoadCredential. clientId stays null, so
-    # the module writes no OIDC_CLIENT_ID itself: Laravel's dotenv is
-    # immutable, the first occurrence of a key would win.
+    sops.secrets."calendar-mail-password" = {
+      owner = "root";
+      group = "root";
+      mode = "0400";
+    };
+    # Appended to the .env. clientId must stay null: the first occurrence of
+    # a key wins.
     sops.templates."calendar-env" = {
       owner = "root";
       group = "root";
       mode = "0400";
       content = ''
         OIDC_CLIENT_ID="${config.sops.placeholder."calendar-oidc-client-id"}"
+        MAIL_PASSWORD='${config.sops.placeholder."calendar-mail-password"}'
       '';
       restartUnits = [ "calendar-setup.service" ];
     };
@@ -109,7 +91,6 @@ in
         config.services.calendar.dataDir
         "${config.services.postgresqlBackup.location}/${config.services.calendar.database.name}.sql.gz"
       ];
-      # Rebuilt by calendar-setup on every start.
       exclude = [
         "${config.services.calendar.dataDir}/cache"
         "${config.services.calendar.dataDir}/storage/framework"
@@ -135,14 +116,11 @@ in
       };
       environmentFile = config.sops.templates."calendar-env".path;
       monitors = {
-        # Images and videos up to 100 MiB (the upstream default); rohrpostix
-        # allows 512 MiB.
         maxUploadSize = 100;
         websocket = {
           enable = true;
-          # Per client IP, but every connection comes from the reverse proxy:
-          # the real per-client limit is set on rohrpostix. This only caps
-          # the total, like Reverb's own REVERB_APP_MAX_CONNECTIONS (500).
+          # Caps the total: every connection comes from the reverse proxy,
+          # which sets the per-client limit.
           connectionsPerAddress = 500;
         };
       };
@@ -158,20 +136,25 @@ in
         APP_TIMEZONE = "Europe/Berlin";
         APP_LOCALE = "de";
         LOG_LEVEL = "warning";
-        MAIL_MAILER = "log";
+        MAIL_MAILER = "smtp";
+        MAIL_HOST = "imap.fem.tu-ilmenau.de";
+        MAIL_PORT = 587;
+        MAIL_USERNAME = "calendar@stura-ilmenau.de";
+        MAIL_FROM_ADDRESS = "calendar@stura-ilmenau.de";
+        MAIL_FROM_NAME = "Studentischer Veranstaltungskalender";
+        NEWSLETTER_ENABLED = true;
+        NEWSLETTER_SIGNUP = false;
+        NEWSLETTER_ORGANIZATION = "Studierendenrat der TU Ilmenau";
+        NEWSLETTER_WEBSITE = "https://www.stura-ilmenau.de/";
         TRUSTED_PROXIES = cfg.trustedProxies;
-        # Recurring events are expanded within this window.
         CALENDAR_SYNC_PAST_DAYS = 30;
         CALENDAR_SYNC_FUTURE_DAYS = 90;
-        # Our IdP only sends the groups claim (OIDC_ALLOWED_GROUPS) when
-        # the groups scope is requested.
+        # Our IdP only sends the groups claim if the scope is requested.
         OIDC_SCOPES = [ "openid" "email" "profile" "groups" ];
       };
-      # TLS ends at the reverse proxy; only it may connect.
       nginx.extraConfig = ''
         ${lib.concatMapStrings (ip: "allow ${ip};\n") cfg.trustedProxies}
         deny all;
-        # Don't advertise the PHP version.
         fastcgi_hide_header X-Powered-By;
       '';
     };

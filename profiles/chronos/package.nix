@@ -39,6 +39,23 @@ python3Packages.buildPythonApplication rec {
         '        nocmt = regex.sub(r"\\([\\,;nN])", lambda m: "\n" if m.group(1) in "nN" else m.group(1), nocmt)
             result = icalendar.vText(nocmt)'
 
+    # Only remove real HTML tags, not names like `<bc>`. The second pass would
+    # strip them again, BeautifulSoup has already removed all tags by then.
+    substituteInPlace src/chronos/helpers.py \
+      --replace-fail \
+        '    text = text_input.replace("<br>", "\\n")' \
+        '    tags = "a|b|blockquote|br|code|div|em|font|h[1-6]|hr|i|img|li|ol|p|pre|s|script|small|span|strong|style|sub|sup|table|tbody|td|th|thead|tr|u|ul"
+        text = regex.sub(rf"<(?!/?(?:{tags})(?:[\s/>]|\\n)|!--)", "&lt;", text_input, flags=regex.IGNORECASE)
+        text = text.replace("<br>", "\\n")' \
+      --replace-fail \
+        '    # strip other tags
+        f = HTMLFilter()
+        f.feed(text_without_links)
+
+        result = f.text
+        return result' \
+        '    return text_without_links'
+
     cat >> pyproject.toml <<'EOF'
 
     [project.scripts]

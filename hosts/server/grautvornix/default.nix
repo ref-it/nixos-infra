@@ -51,7 +51,7 @@
 
     profiles.pretix = {
       enable = true;
-      fqdn = "tickets.stura-ilmenau.de";
+      fqdn = "events.stura-ilmenau.de";
       oidc = {
         enable = true;
         settings = {
@@ -62,7 +62,6 @@
           userinfo_endpoint = "https://irma.stura-ilmenau.de/stura/oauth/userinfo";
           end_session_endpoint = "https://irma.stura-ilmenau.de/stura/oauth/end-session";
           jwks_uri = "https://irma.stura-ilmenau.de/stura/oauth/jwks";
-          client_id = "pretix";
           scopes = "openid,email,profile,groups";
         };
         organizers = let

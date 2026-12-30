@@ -57,12 +57,12 @@ in
           userinfo_endpoint = "https://sso.example.org/realms/example/protocol/openid-connect/userinfo";
           end_session_endpoint = "https://sso.example.org/realms/example/protocol/openid-connect/logout";
           jwks_uri = "https://sso.example.org/realms/example/protocol/openid-connect/certs";
-          client_id = "pretix";
           scopes = "openid,email,profile";
         };
         description = ''
-          Settings for the `[oidc]` section of pretix.cfg. Set the client secret
-          as `PRETIX_OIDC_CLIENT_SECRET` in the environment file instead.
+          Settings for the `[oidc]` section of pretix.cfg. Set the client ID and
+          secret as `PRETIX_OIDC_CLIENT_ID` and `PRETIX_OIDC_CLIENT_SECRET` in
+          the environment file instead.
         '';
       };
 
@@ -173,6 +173,7 @@ in
           instance_name = cfg.fqdn;
           registration = false;
           url = "https://${cfg.fqdn}";
+          trust_x_forwarded_proto = true;
           currency = "EUR";
         } // lib.optionalAttrs cfg.oidc.enable {
           auth_backends = "pretix.base.auth.NativeAuthBackend,pretix_oidc.auth.OIDCAuthBackend";
@@ -201,6 +202,14 @@ in
         zugferd
       ] ++ lib.optional cfg.oidc.enable pretix-oidc;
     };
+
+    # TLS ends at the reverse proxy. Without this, pretix would send an http://
+    # redirect URI to the OIDC provider.
+    services.nginx.virtualHosts.${cfg.fqdn}.locations."/".extraConfig = lib.mkForce ''
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header X-Forwarded-Proto https;
+    '';
 
     systemd.services.pretix-web.preStart = lib.mkIf cfg.oidc.enable (lib.mkAfter ''
       ${pretixPython}/bin/python ${./sync-oidc-rules.py} ${oidcRulesFile}

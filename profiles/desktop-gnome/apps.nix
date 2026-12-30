@@ -67,6 +67,7 @@ in
       texliveFull
       texstudio
       thunderbird
+      typesetter
       typst
       vlc
       (vscode-with-extensions.override {

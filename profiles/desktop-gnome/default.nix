@@ -58,6 +58,7 @@ let
           "thunderbird.desktop"
           "startcenter.desktop"
           "texstudio.desktop"
+          "net.trowell.typesetter.desktop"
           "code.desktop"
           "org.keepassxc.KeePassXC.desktop"
           "element-desktop.desktop"

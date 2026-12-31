@@ -36,15 +36,12 @@ stdenv.mkDerivation (finalAttrs: {
   dontStrip = true;
 
   src = fetchzip {
-    # Kyocera's own link keeps its date "20240521" across releases (9.4 and
-    # 10.1), so the same URL silently serves new content. Hence an immutable
-    # Wayback Machine snapshot. For a new release: find it at
-    # https://www.kyoceradocumentsolutions.us/en/support/downloads.html
-    # (e.g. "TASKalfa 3554ci", "Linux Print Driver"), snapshot the link at
-    # https://web.archive.org/save/<url> and update url, hash and version.
-    url = "https://web.archive.org/web/20260916001212/https://www.kyoceradocumentsolutions.us/content/dam/download-center-americas-cf/us/drivers/drivers/KyoceraLinuxPackages_20240521_tar_gz.download.gz";
+    # Kyocera's download server, with the release date in the file name. The
+    # link on kyoceradocumentsolutions.us silently serves new content under the
+    # same name, and the Wayback Machine rate-limits downloads (HTTP 429). For
+    # a new release update url, hash and version.
+    url = "https://dam.kyoceradocumentsolutions.com/content/dam/gdam_dc/dc_global/executables/web/KyoceraLinuxPackages-20260709.tar.gz";
     hash = "sha256-jJNTNcZiIcIkXZBEp+M012eaDbdAaa9YFUJ5msfWDy0=";
-    extension = "tar.gz";
     stripRoot = false;
     postFetch = ''
       # delete redundant Linux package dirs to reduce size in the Nix store; only keep Debian

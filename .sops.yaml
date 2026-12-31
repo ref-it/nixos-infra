@@ -3,6 +3,7 @@ keys:
   - &admin_schlagma age1ncc0ukuqyeq8uzcvy2x0cymykrmnhzymgk22kvt7dvz99prjsysqjxgz9g
   - &admin_marco age19wagufqswgk2rskm5emj2p56sw3cwk8c8zcfx99kzwkmyz6669lsdmlksu
   - &admin_malte age1jq5edf2fwecmdp8mapuhu6fcfxk7pl5kwlxvlam6692c6ucrqgjs4v0qfm
+  - &pc_pirol age1vy8u6sulev0n3aum3nfxnsz6ttl09vw7cmsarn2eyuxftw5yc5fs7qmafs
   - &srv_automatix age16ev6z7n6rcruusa98dw9gxyhyh228hsjp4d4f9su4sg3w9fsmymqqv99jt
   - &srv_grautvornix age1570w8z3cdn9ygjjupcyxjjn77g8d4me9s9na3uram5039kljsp3q4jrw0m
   - &srv_griesgramix age1ffcwx499vc35ldxz6ms9rc4t2vus20nsw5kgxsz9e2hqjsg6jfxq2t6zp9
@@ -18,6 +19,16 @@ creation_rules:
   - path_regex: profiles/desktop-gnome/secrets.yaml$
     key_groups:
       - age:
+        - *pc_pirol
+        - *admin_schlagma
+        - *admin_marco
+        - *admin_malte
+        pgp:
+        - *admin_netali
+  - path_regex: hosts/desktop/pirol/secrets.yaml$
+    key_groups:
+      - age:
+        - *pc_pirol
         - *admin_schlagma
         - *admin_marco
         - *admin_malte

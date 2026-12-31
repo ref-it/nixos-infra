@@ -309,6 +309,20 @@ journalctl -u borgbackup-job-home-konsul -n 20
 
 Anders als bei den Servern verschicken die Rechner keine Mails bei Fehlern (sie sind oft tagelang aus). Den Zustand zeigt ''systemctl status borgbackup-job-home-<konto>''.
 
+==== Nextcloud-Sync für Einzelkonten (optional) ====
+
+Für Konten mit ''nextcloudSync = true'' richtet der Rechner bei der ersten Anmeldung den Nextcloud-Client ein und gleicht ''~/Nextcloud'' ab. Gedacht für Funktionskonten mit eigenem Systemaccount in der Nextcloud, nicht für persönliche Konten.
+
+  - In der Nextcloud als Systemaccount anmelden und unter Einstellungen → Sicherheit ein **App-Passwort** erzeugen (Name z. B. ''<name>''). Den dabei angezeigten Benutzernamen ebenfalls notieren.
+  - Beides in die ''secrets.yaml'' des Rechners eintragen (''sops hosts/desktop/<name>/secrets.yaml''), **bevor** die Option gepusht wird, sonst baut die Konfiguration nicht:<code yaml>
+nextcloud-user-konsul: '<Benutzername>'
+nextcloud-app-password-konsul: '<App-Passwort>'
+</code>
+
+Ohne Netz versucht es der Rechner jede Minute erneut. Den Zustand zeigt, als das jeweilige Konto angemeldet, ''systemctl --user status nextcloud-sync''. Es werden alle Ordner des Systemaccounts abgeglichen; einzelne lassen sich im Client abwählen. Ein neues App-Passwort in sops wirkt nicht auf ein schon eingerichtetes Konto, dann im Client neu anmelden.
+
+Geht der Rechner verloren: das App-Passwort in der Nextcloud widerrufen.
+
 ==== Prüfen und pushen ====
 
 Neue Dateien müssen für Nix in Git bekannt sein:

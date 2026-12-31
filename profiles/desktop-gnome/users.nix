@@ -4,6 +4,28 @@ let
   cfg = config.profiles.desktop-gnome;
 
   backupUsers = lib.filterAttrs (_: user: user.backup) cfg.localUsers;
+  syncUsers = lib.filterAttrs (_: user: user.nextcloudSync) cfg.localUsers;
+
+  # Sets up the account at the first login, then runs the client. Exits with
+  # an error if the setup fails (e.g. offline), systemd then tries again.
+  nextcloudSync = pkgs.writeShellScript "nextcloud-sync" ''
+    set -eu
+    user=$(${pkgs.coreutils}/bin/id -un)
+    config="''${XDG_CONFIG_HOME:-$HOME/.config}/Nextcloud/nextcloud.cfg"
+    if ! ${pkgs.gnugrep}/bin/grep -qsE '^[0-9]+\\url=' "$config"; then
+      # The client takes the password only as an argument, so it is briefly
+      # visible in the process list during this one setup. Without
+      # --background it can crash during the setup when there is no tray icon
+      # (GNOME).
+      ${pkgs.nextcloud-client}/bin/nextcloud --background \
+        --serverurl ${lib.escapeShellArg cfg.nextcloudUrl} \
+        --userid "$(< "/run/secrets/nextcloud-user-$user")" \
+        --apppassword "$(< "/run/secrets/nextcloud-app-password-$user")" \
+        --localdirpath "$HOME/Nextcloud" \
+        --isvfsenabled 0
+    fi
+    exec ${pkgs.nextcloud-client}/bin/nextcloud --background
+  '';
 in
 {
   options.profiles.desktop-gnome = {
@@ -18,6 +40,11 @@ in
           (repository `home-<name>`). Needs the host secrets `borg-ssh-config`
           and `borg-passphrase`, see common/backup.nix
         '';
+        options.nextcloudSync = lib.mkEnableOption ''
+          syncing `~/Nextcloud` with a Nextcloud account, set up at the first
+          login. Meant for function accounts: needs the host secrets
+          `nextcloud-user-<name>` and `nextcloud-app-password-<name>`
+        '';
       });
       default = { };
       example = { konsul.description = "Konsul"; };
@@ -28,6 +55,12 @@ in
         `mkpasswd`); it is only used when the account is created, after that
         the password is changed on the machine (`passwd <name>`).
       '';
+    };
+
+    nextcloudUrl = lib.mkOption {
+      type = lib.types.str;
+      default = "https://cloud.stura-ilmenau.de";
+      description = "Nextcloud server for `localUsers.<name>.nextcloudSync`.";
     };
   };
 
@@ -86,6 +119,31 @@ in
     sops.secrets."borg-passphrase".mode = "0400";
 
     base.backupMail.enable = false;
+  })
+
+  (lib.mkIf (syncUsers != { }) {
+    sops.secrets = lib.concatMapAttrs (name: _: {
+      "nextcloud-user-${name}".owner = name;
+      "nextcloud-app-password-${name}".owner = name;
+    }) syncUsers;
+
+    systemd.user.services.nextcloud-sync = {
+      description = "Nextcloud client";
+      wantedBy = [ "graphical-session.target" ];
+      partOf = [ "graphical-session.target" ];
+      after = [ "graphical-session.target" ];
+      # "|": any of these accounts, not the others (guest, admins).
+      unitConfig.ConditionUser = map (name: "|${name}") (lib.attrNames syncUsers);
+      # The session's PATH instead of a minimal one: the client opens files
+      # and the browser.
+      environment.PATH = lib.mkForce null;
+      serviceConfig = {
+        ExecStart = nextcloudSync;
+        # Not after quitting the client by hand (exit code 0).
+        Restart = "on-failure";
+        RestartSec = 60;
+      };
+    };
   })
   ]);
 }

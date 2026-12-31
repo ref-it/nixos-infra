@@ -21,6 +21,7 @@
       localUsers.konsul = {
         description = "Studentischer Konsul";
         backup = true;
+        nextcloudSync = true;
       };
     };
   };

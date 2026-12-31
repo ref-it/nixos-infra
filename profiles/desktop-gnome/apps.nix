@@ -57,7 +57,6 @@ in
       keepassxc
       krita
       libreoffice
-      nextcloud-client
       obs-studio
       pdfarranger
       scribus
@@ -81,6 +80,8 @@ in
         ];
       })
       xournalpp
-    ];
+    ]
+    # Not on guest-only PCs: everything a guest syncs is gone at logout.
+    ++ lib.optional (cfg.localUsers != { }) nextcloud-client;
   };
 }

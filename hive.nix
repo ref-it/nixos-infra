@@ -38,7 +38,7 @@ inputs:
   troubadix = ./hosts/server/troubadix;
 
   # Hosts (Desktop)
-  # luchs = ./hosts/desktop/luchs;
+  luchs = ./hosts/desktop/luchs;
   # igel = ./hosts/desktop/igel;
   pirol = ./hosts/desktop/pirol;
 }

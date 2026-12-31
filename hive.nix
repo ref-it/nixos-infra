@@ -40,4 +40,5 @@ inputs:
   # Hosts (Desktop)
   # luchs = ./hosts/desktop/luchs;
   # igel = ./hosts/desktop/igel;
+  pirol = ./hosts/desktop/pirol;
 }

@@ -39,7 +39,15 @@ sudo dd if=nixos-minimal-*.iso of=/dev/sdX bs=4M status=progress conv=fsync
 
 ===== 2. Am neuen Rechner: Netzwerk und Festplatte =====
 
-Nach dem Start erscheint eine Kommandozeile als Nutzer ''nixos''. Alles Weitere als root:
+Nach dem Start erscheint eine Kommandozeile als Nutzer ''nixos''. Die Tastatur ist zunächst **US-amerikanisch** belegt. Auf deutsches Layout umstellen:
+
+<code bash>
+sudo loadkeys de
+</code>
+
+Solange noch das US-Layout gilt, sind Y und Z vertauscht: für ''loadkeys'' also ''loadkezs'' tippen. Die Umstellung gilt nur bis zum Neustart; das installierte System ist von Anfang an deutsch eingestellt.
+
+Alles Weitere als root:
 
 <code bash>
 sudo -i

@@ -33,7 +33,11 @@ let
       "org/gnome/desktop/input-sources".sources = [
         (lib.gvariant.mkTuple [ "xkb" "de" ])
       ];
-      "org/gnome/desktop/interface".clock-format = "24h";
+      "org/gnome/desktop/interface" = {
+        clock-format = "24h";
+        accent-color = "blue";
+        color-scheme = "default";
+      };
       # Updates come from this repo (system.autoUpgrade), not GNOME Software.
       "org/gnome/software" = {
         download-updates = false;
@@ -73,6 +77,8 @@ let
     locks = [
       "/org/gnome/software/download-updates"
       "/org/gnome/software/allow-updates"
+      "/org/gnome/desktop/interface/accent-color"
+      "/org/gnome/desktop/interface/color-scheme"
       "/org/gnome/desktop/screensaver/lock-enabled"
       "/org/gnome/desktop/background/picture-uri"
       "/org/gnome/desktop/background/picture-uri-dark"
